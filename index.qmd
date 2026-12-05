@@ -1,0 +1,487 @@
+---
+title: "Data Dwellers: Baseline Housing Supply + ADU Scenario"
+subtitle: "Housing Challenge, Pennsylvania counties with a parcel-level Philadelphia ADU model"
+author: "Data Dwellers: Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-tools: true
+    embed-resources: true
+    theme: cosmo
+execute:
+  warning: false
+  message: false
+  cache: true
+---
+
+## Overview
+
+Two models feed the scenario tool:
+
+1. **Baseline**: homes each Pennsylvania county adds over five years with no policy change.
+
+   > Base units + (new permits × completion rate) + manufactured homes − homes lost = net new homes
+
+2. **ADU scenario**: one ADU allowed on every parcel with an existing single-family building (600+ sqft, no added parking). Each Philadelphia parcel is run through `ADU_decision_maker_v2.xlsx`:
+
+   > Is it allowed? → Does the lot fit? → Does the mortgage cover 90% of the cost? → Is DTI ≤ 45%? → How many owners actually build?
+
+All inputs are downloaded by the code from open data: Census (Address Count Listing, ACS, Building Permits Survey), FRED and OpenDataPhilly (OPA properties).
+
+::: {.callout-warning}
+## Placeholders
+Values marked `PLACEHOLDER` in the parameters chunk are team assumptions, not data. Section 2.5 shows how much each one moves the result, we should probably figure out what these should be before the final tool is published.
+:::
+
+# Setup
+
+```{r}
+#| label: packages
+#| cache: false
+pkgs <- c("sf", "dplyr", "tidyr", "purrr", "stringr", "readr", "httr",
+          "tidycensus", "tigris", "ggplot2", "scales", "knitr", "patchwork")
+to_install <- pkgs[!pkgs %in% rownames(installed.packages())]
+if (length(to_install)) install.packages(to_install)
+invisible(lapply(pkgs, library, character.only = TRUE))
+
+options(tigris_use_cache = TRUE, timeout = 600)
+sf_use_s2(FALSE)
+# census_api_key("YOUR_KEY", install = TRUE)   # run once
+dir.create("output", showWarnings = FALSE)
+dir.create("data_cache", showWarnings = FALSE)
+
+CRS_PA_SOUTH <- 2272   # NAD83 / PA South (ftUS)
+
+# Map color scheme (used by every map) from ColorBrewer2
+dd_pal <- c("#ffffd9", "#edf8b1", "#c7e9b4", "#7fcdbb", "#41b6c4",
+            "#1d91c0", "#225ea8", "#253494", "#081d58")
+dd_accent <- "#253494"
+scale_fill_dd <- function(..., trans = "identity") {
+  scale_fill_gradientn(colours = dd_pal, trans = trans, na.value = "grey90", ...)
+}
+```
+
+## Parameters
+
+```{r}
+#| label: params
+# ---- Geography / time --------------------------------------------------------
+STATE      <- "PA"
+STATE_FIPS <- "42"
+PHL_FIPS   <- "101"
+ACS_YEAR   <- 2023      # ACS 5-year end year
+HORIZON    <- 5         # years projected
+
+# ---- Economic scenario -------------------------------------------------------
+econ_scenario <- "Baseline"  # "Unfavorable" | "Baseline" | "Favorable"
+econ_mult     <- c(Unfavorable = 0.8, Baseline = 1.0, Favorable = 1.2)  # PLACEHOLDER
+m_econ        <- econ_mult[[econ_scenario]]
+
+# ---- Baseline flows ----------------------------------------------------------
+bps_years          <- 2020:2024
+completion_rate    <- 0.87    # PLACEHOLDER: national SOC completion rate
+mh_placements_pa   <- 3000    # PLACEHOLDER: annual new manufactured homes, PA
+fallback_loss_rate <- 0.002   # PLACEHOLDER: annual loss share if ACS 1-yr missing
+
+# ---- ADU model (ADU_decision_maker_v2.xlsx) ---------------------------------
+cost_per_sqft   <- 600     # B2
+adu_sqft        <- 600     # B3 (challenge minimum)
+subsidy         <- 0       # B12
+share_financed  <- 0.90    # B15
+max_cltv        <- 0.85    # B8
+max_dti         <- 0.45    # B16
+heloc_fallback  <- 0.075   # B9 if FRED fails
+loan_term_years <- 20      # PLACEHOLDER
+balance_ratio   <- 0.50    # PLACEHOLDER: remaining mortgage as share of value
+dti_mode        <- "adu_only"     # "adu_only" (spreadsheet) | "total"
+joint_rule      <- "independent"  # "independent" | "min"
+lot_buffer      <- 1.5     # PLACEHOLDER: open lot needed = ADU footprint × buffer
+current_adu_zones <- c("RSA5")   # only RSA-5 allows an ADU today
+uptake_5yr      <- 0.02    # PLACEHOLDER: share of able parcels that build in 5 yrs
+```
+
+# Part 1: Baseline
+
+## 1.1 Base units
+
+The base is the **Census Address Count Listing File** (July 2026): housing units for every census block in Pennsylvania, rolled up to counties through the block GEOID.
+
+```{r}
+#| label: base-units
+pa_counties <- tigris::counties(STATE, cb = TRUE, year = 2023) |>
+  st_transform(CRS_PA_SOUTH) |>
+  select(county_fips = COUNTYFP, county = NAME)
+
+acl_url  <- "https://www2.census.gov/geo/pvs/addcountlisting/2026/42_Pennsylvania_AddressBlockCountList_072026.txt"
+acl_file <- "data_cache/42_Pennsylvania_AddressBlockCountList_072026.txt"
+if (!file.exists(acl_file)) download.file(acl_url, acl_file, mode = "wb")
+
+base_county <- read_delim(acl_file, delim = "|", show_col_types = FALSE,
+                          col_types = cols(.default = "c")) |>
+  group_by(county_fips = COUNTY) |>
+  summarise(base_units = sum(as.numeric(TOTAL_HOUSING_UNITS)), .groups = "drop")
+
+# Cross-check against ACS B25001
+acs_units <- get_acs("county", variables = c(acs = "B25001_001"),
+                     state = STATE, year = ACS_YEAR)
+message(sprintf("Base units: %s (Address Count) vs %s (ACS 5-yr)",
+                comma(sum(base_county$base_units)), comma(sum(acs_units$estimate))))
+```
+
+## 1.2 Flows: permits, manufactured homes, losses
+
+- **Permits:** Census BPS annual county files, averaged over `bps_years`. The county file is used because many Pennsylvania permits are issued by townships, which the place file doesn't cover.
+- **Manufactured homes:** the statewide figure, split by each county's share of mobile homes (ACS B25024_010).
+- **Homes lost:** abandoned / possibly condemned units (ACS 1-year B25130), treated as lost over five years. Counties too small for the 1-year ACS use `fallback_loss_rate`.
+
+```{r}
+#| label: flows
+read_bps_county <- function(year) {
+  dest <- sprintf("data_cache/bps_co%da.txt", year)
+  if (!file.exists(dest))
+    download.file(sprintf("https://www2.census.gov/econ/bps/County/co%da.txt", year),
+                  dest, mode = "wb")
+  read_csv(dest, skip = 2, col_names = FALSE, show_col_types = FALSE,
+           col_types = cols(.default = "c")) |>
+    filter(!is.na(X2), str_trim(X2) != "") |>
+    transmute(state_fips  = str_pad(X2, 2, pad = "0"),
+              county_fips = str_pad(X3, 3, pad = "0"),
+              permit_units = as.numeric(X8) + as.numeric(X11) +
+                             as.numeric(X14) + as.numeric(X17))
+}
+permits_county <- map_dfr(bps_years, read_bps_county) |>
+  filter(state_fips == STATE_FIPS) |>
+  group_by(county_fips) |>
+  summarise(permits_per_yr = mean(permit_units), .groups = "drop")
+
+mh_county <- get_acs("county", variables = c(mobile = "B25024_010"),
+                     state = STATE, year = ACS_YEAR) |>
+  transmute(county_fips = substr(GEOID, 3, 5),
+            mh_per_yr = mh_placements_pa * estimate / sum(estimate))
+
+loss_var <- tryCatch({
+  v <- load_variables(ACS_YEAR, "acs1", cache = TRUE)
+  v$name[str_detect(v$name, "^B25130_") & str_detect(v$label, regex("abandon", TRUE))][1]
+}, error = function(e) NA_character_)
+loss_county <- if (!is.na(loss_var)) {
+  get_acs("county", variables = c(abandoned = loss_var), state = STATE,
+          year = ACS_YEAR, survey = "acs1") |>
+    transmute(county_fips = substr(GEOID, 3, 5), abandoned = estimate)
+} else tibble(county_fips = character(), abandoned = numeric())
+```
+
+## 1.3 Baseline result
+
+```{r}
+#| label: baseline
+baseline <- pa_counties |>
+  left_join(base_county,    by = "county_fips") |>
+  left_join(permits_county, by = "county_fips") |>
+  left_join(mh_county,      by = "county_fips") |>
+  left_join(loss_county,    by = "county_fips") |>
+  mutate(
+    new_constr_yr  = coalesce(permits_per_yr, 0) * completion_rate * m_econ,
+    lost_per_yr    = coalesce(abandoned / HORIZON, base_units * fallback_loss_rate),
+    net_new_5yr    = (new_constr_yr + mh_per_yr - lost_per_yr) * HORIZON,
+    pct_change_5yr = net_new_5yr / base_units
+  )
+
+baseline |>
+  st_drop_geometry() |>
+  summarise(`Base units` = sum(base_units),
+            `+ New construction` = sum(new_constr_yr) * HORIZON,
+            `+ Manufactured homes` = sum(mh_per_yr) * HORIZON,
+            `− Homes lost` = sum(lost_per_yr) * HORIZON,
+            `= Net new homes` = sum(net_new_5yr)) |>
+  pivot_longer(everything(), names_to = "Pennsylvania, 5 years", values_to = "Units") |>
+  mutate(Units = comma(round(Units))) |>
+  kable()
+```
+
+```{r}
+#| label: fig-baseline-pa
+#| fig-cap: "Baseline: percent change in housing units over 5 years"
+#| fig-width: 10
+#| fig-height: 6
+ggplot(baseline) +
+  geom_sf(aes(fill = pct_change_5yr), color = "white", linewidth = 0.3) +
+  scale_fill_dd(labels = percent_format(0.1), name = "5-yr change") +
+  labs(title = "Baseline housing growth, Pennsylvania counties",
+       subtitle = sprintf("%s economic scenario", econ_scenario),
+       caption = "Sources: Census Address Count Listing; BPS; ACS B25024, B25130") +
+  theme_void() + theme(plot.title = element_text(face = "bold"))
+```
+
+# Part 2: ADU scenario (Philadelphia)
+
+## 2.1 Cost and financing
+
+```{r}
+#| label: financing
+amort_payment <- function(principal, annual_rate, years) {
+  r <- annual_rate / 12; n <- years * 12
+  principal * r / (1 - (1 + r)^(-n))
+}
+heloc_rate <- tryCatch({
+  d <- read_csv("https://fred.stlouisfed.org/graph/fredgraph.csv?id=BRMHELOC01",
+                show_col_types = FALSE, na = c(".", ""))
+  v <- tail(na.omit(d[[2]]), 1); if (v > 1) v / 100 else v
+}, error = function(e) heloc_fallback)
+
+total_cost      <- cost_per_sqft * adu_sqft
+need            <- max(share_financed * total_cost - subsidy, 0)
+monthly_payment <- amort_payment(need, heloc_rate, loan_term_years)
+
+tibble(Item  = c("Cost to build", "Amount financed", "HELOC rate", "Monthly payment",
+                 "Income needed (DTI ≤ 45%)"),
+       Value = c(dollar(total_cost), dollar(need), percent(heloc_rate, 0.01),
+                 dollar(round(monthly_payment)),
+                 dollar(round(12 * monthly_payment / max_dti)))) |>
+  kable()
+```
+
+## 2.2 Owner income and mortgages (ACS)
+
+Owner income brackets (B25118) come from block groups, with the tract used wherever the block group is missing. Mortgage status (B25081) sets the estimated remaining balance.
+
+```{r}
+#| label: acs-income
+inc_vars <- setNames(sprintf("B25118_%03d", 3:13), paste0("inc_", 1:11))
+inc_lb <- c(0, 5, 10, 15, 20, 25, 35, 50, 75, 100, 150) * 1000
+inc_ub <- c(5, 10, 15, 20, 25, 35, 50, 75, 100, 150, 250) * 1000
+
+bg_vars <- c(owner_units = "B25081_001", with_mortgage = "B25081_002",
+             cost_w_mort = "B25088_002", cost_no_mort = "B25088_003", inc_vars)
+bg <- get_acs("block group", state = STATE, county = PHL_FIPS, year = ACS_YEAR,
+              variables = bg_vars, output = "wide", geometry = TRUE) |>
+  st_transform(CRS_PA_SOUTH) |>
+  select(bg_geoid = GEOID, all_of(setNames(paste0(names(bg_vars), "E"), names(bg_vars)))) |>
+  mutate(pct_mortgaged  = ifelse(owner_units > 0, with_mortgage / owner_units, NA),
+         existing_costs = cost_w_mort * pct_mortgaged + cost_no_mort * (1 - pct_mortgaged))
+
+tract_inc <- get_acs("tract", state = STATE, county = PHL_FIPS, year = ACS_YEAR,
+                     variables = inc_vars, output = "wide") |>
+  select(tract_geoid = GEOID, all_of(setNames(paste0(names(inc_vars), "E"),
+                                              paste0("t_", names(inc_vars)))))
+
+bg_inc  <- st_drop_geometry(bg) |>
+  mutate(tract_geoid = substr(bg_geoid, 1, 11)) |>
+  left_join(tract_inc, by = "tract_geoid")
+m_inc   <- as.matrix(bg_inc[, names(inc_vars)])
+m_tract <- as.matrix(bg_inc[, paste0("t_", names(inc_vars))])
+use_tract <- is.na(rowSums(m_inc)) | rowSums(m_inc, na.rm = TRUE) == 0
+m_inc[use_tract, ] <- m_tract[use_tract, ]
+
+# Share of owner households with income >= threshold (linear within brackets)
+share_income_above <- function(counts, threshold) {
+  counts[is.na(counts)] <- 0
+  threshold <- rep_len(threshold, nrow(counts))
+  frac <- matrix(sapply(seq_along(inc_lb), function(i)
+    pmin(pmax((inc_ub[i] - threshold) / (inc_ub[i] - inc_lb[i]), 0), 1)),
+    nrow = nrow(counts))
+  tot <- rowSums(counts)
+  ifelse(tot > 0, rowSums(counts * frac) / tot, NA_real_)
+}
+```
+
+## 2.3 Parcels
+
+These are all OPA single-family parcels. OPA writes zoning without the hyphen (e.g. `RSA5`). Lot fit is lot area minus the estimated building footprint (livable area ÷ stories), compared with the ADU footprint × `lot_buffer`.
+
+```{r}
+#| label: parcels
+carto_csv <- function(sql, dest) {
+  if (!file.exists(dest)) {
+    r <- httr::GET("https://phl.carto.com/api/v2/sql",
+                   query = list(q = sql, format = "csv"),
+                   httr::write_disk(dest, overwrite = TRUE), httr::timeout(600))
+    httr::stop_for_status(r)
+  }
+  read_csv(dest, show_col_types = FALSE)
+}
+
+phl_blocks <- tigris::blocks(STATE, county = PHL_FIPS, year = 2020) |>
+  filter(ALAND20 > 0) |>
+  st_transform(CRS_PA_SOUTH) |>
+  select(block_geoid = GEOID20)
+
+parcels <- carto_csv(
+  "SELECT parcel_number, zoning, market_value, total_area, total_livable_area,
+          number_stories, ST_X(the_geom) AS lon, ST_Y(the_geom) AS lat
+     FROM opa_properties_public
+    WHERE category_code_description = 'SINGLE FAMILY' AND the_geom IS NOT NULL",
+  "data_cache/opa_single_family.csv") |>
+  st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
+  st_transform(CRS_PA_SOUTH) |>
+  st_join(select(bg, bg_geoid, pct_mortgaged), join = st_within) |>
+  st_join(phl_blocks, join = st_within) |>
+  mutate(
+    zoned_current = str_remove_all(toupper(zoning), "[^A-Z0-9]") %in% current_adu_zones,
+    open_lot      = total_area - total_livable_area / pmax(coalesce(number_stories, 1), 1),
+    lot_ok        = coalesce(open_lot >= adu_sqft * lot_buffer, FALSE),
+    heloc_avail   = pmax(market_value * max_cltv -
+                         market_value * balance_ratio * coalesce(pct_mortgaged, 0.6), 0),
+    bg_row        = match(bg_geoid, bg$bg_geoid)
+  )
+```
+
+## 2.4 ADU estimate
+
+A single function runs the whole decision chain, so the sensitivity runs in 2.5 use exactly the same logic as the main result.
+
+```{r}
+#| label: adu-model
+# Returns expected ADUs per parcel (and capacity) for one set of inputs
+run_adu <- function(cost = cost_per_sqft, uptake = uptake_5yr, rate = heloc_rate,
+                    sub = subsidy, zoned = rep(TRUE, nrow(parcels))) {
+  need_s   <- max(share_financed * cost * adu_sqft - sub, 0)
+  pay      <- amort_payment(need_s, rate, loan_term_years)
+  inc_need <- 12 * (pay + if (dti_mode == "total") coalesce(bg$existing_costs, 0) else 0) / max_dti
+  p_inc    <- coalesce(share_income_above(m_inc, inc_need)[parcels$bg_row], 0)   # B16
+  value_ok <- coalesce(parcels$heloc_avail >= need_s, FALSE)                     # B15
+  p_afford <- if (joint_rule == "min") pmin(value_ok, p_inc) else value_ok * p_inc
+  able     <- zoned * parcels$lot_ok * p_afford
+  list(able = able, adu = able * uptake * m_econ, value_ok = value_ok, p_inc = p_inc)
+}
+
+current <- run_adu(zoned = parcels$zoned_current)   # today's rules
+reform  <- run_adu()                                # challenge scenario
+
+parcels <- parcels |>
+  mutate(able_current = current$able, able_reform = reform$able,
+         adu_current = current$adu, adu_reform = reform$adu)
+
+stopifnot("Every parcel fails the DTI test: check the B25118 download" =
+            any(reform$p_inc > 0))
+
+# The funnel: where parcels drop out
+tibble(
+  Step = c("Single-family parcels", "Lot fits the ADU", "Mortgage covers 90%",
+           "Avg. chance owner passes DTI", "Able to build: today (RSA-5)",
+           "Able to build: challenge scenario",
+           sprintf("Expected ADUs in %d yrs: today", HORIZON),
+           sprintf("Expected ADUs in %d yrs: challenge", HORIZON)),
+  Value = c(comma(nrow(parcels)), percent(mean(parcels$lot_ok), 0.1),
+            percent(mean(reform$value_ok), 0.1), percent(mean(reform$p_inc), 0.1),
+            comma(round(sum(current$able))), comma(round(sum(reform$able))),
+            comma(round(sum(current$adu))), comma(round(sum(reform$adu))))
+) |> kable()
+```
+
+## 2.5 Sensitivity
+
+The challenge asks for uncertainty and drivers, not a single number, so each input is moved to a low and a high value while everything else stays at its default.
+
+```{r}
+#| label: fig-sensitivity
+#| fig-cap: "Expected ADUs over 5 years when one input changes"
+#| fig-width: 9
+#| fig-height: 4
+sens <- tribble(
+  ~input,                ~level, ~args,
+  "Cost per sqft",       "low",  list(cost = 400),
+  "Cost per sqft",       "high", list(cost = 800),
+  "Uptake (5 yrs)",      "low",  list(uptake = 0.01),
+  "Uptake (5 yrs)",      "high", list(uptake = 0.04),
+  "HELOC rate",          "low",  list(rate = heloc_rate - 0.01),
+  "HELOC rate",          "high", list(rate = heloc_rate + 0.01),
+  "Subsidy",             "low",  list(sub = 0),
+  "Subsidy",             "high", list(sub = 50000)
+) |>
+  mutate(adus = map_dbl(args, ~ sum(do.call(run_adu, .x)$adu)))
+
+base_adus <- sum(reform$adu)
+sens_range <- sens |>
+  group_by(input) |>
+  summarise(low = min(adus), high = max(adus), .groups = "drop") |>
+  mutate(input = reorder(input, high - low))
+
+ggplot(sens_range) +
+  geom_segment(aes(x = low, xend = high, y = input, yend = input),
+               linewidth = 6, color = dd_pal[5]) +
+  geom_vline(xintercept = base_adus, color = dd_accent, linewidth = 0.8) +
+  scale_x_continuous(labels = comma) +
+  labs(title = "What drives the ADU estimate",
+       subtitle = sprintf("Line = default estimate (%s ADUs). Bars: cost $400–800/sqft, uptake 1–4%%, rate ±1 pt, subsidy $0–50k",
+                          comma(round(base_adus))),
+       x = "Expected ADUs, 5 years", y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold"))
+```
+
+## 2.6 Map
+
+```{r}
+#| label: fig-adu-map
+#| fig-cap: "Parcels able to build an ADU, by census block"
+#| fig-width: 12
+#| fig-height: 7
+adu_blocks <- phl_blocks |>
+  left_join(parcels |> st_drop_geometry() |>
+              group_by(block_geoid) |>
+              summarise(able_current = sum(able_current), able_reform = sum(able_reform),
+                        adu_reform = sum(adu_reform), .groups = "drop"),
+            by = "block_geoid") |>
+  mutate(across(c(able_current, able_reform, adu_reform), ~ coalesce(.x, 0)))
+
+lim <- c(0, max(adu_blocks$able_reform))
+map_able <- function(var, ttl) {
+  ggplot(adu_blocks) +
+    geom_sf(aes(fill = .data[[var]]), color = NA) +
+    scale_fill_dd(trans = "log1p", limits = lim, labels = comma, name = "Able parcels") +
+    labs(title = ttl) + theme_void()
+}
+(map_able("able_current", "Today (RSA-5 only)") |
+   map_able("able_reform", "Challenge: any single-family parcel")) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title = "Where Philadelphia homeowners could build and finance an ADU",
+    subtitle = sprintf("%s sqft at $%s/sqft | %.0f%% financed at %.2f%% | DTI ≤ %.0f%%",
+                       adu_sqft, cost_per_sqft, share_financed * 100,
+                       heloc_rate * 100, max_dti * 100),
+    caption = "Sources: OPA properties; ACS 5-yr B25081, B25088, B25118; FRED BRMHELOC01")
+```
+
+# Part 3: Result for the scenario tool
+
+```{r}
+#| label: impact
+phl <- baseline |> st_drop_geometry() |> filter(county_fips == PHL_FIPS)
+adu_low  <- min(sens$adus, base_adus)
+adu_high <- max(sens$adus, base_adus)
+
+tibble(
+  Scenario = c("Baseline", "ADU (low)", "ADU", "ADU (high)"),
+  `Net new homes, 5 yrs` = phl$net_new_5yr + c(0, adu_low, base_adus, adu_high)
+) |>
+  mutate(`% change` = percent(`Net new homes, 5 yrs` / phl$base_units, 0.01),
+         `Net new homes, 5 yrs` = comma(round(`Net new homes, 5 yrs`))) |>
+  kable(caption = "Philadelphia: baseline vs. ADU scenario")
+```
+
+```{r}
+#| label: export
+#| cache: false
+baseline |>
+  st_drop_geometry() |>
+  transmute(county_fips = paste0(STATE_FIPS, county_fips), county, econ_scenario,
+            base_units,
+            baseline_net_5yr = net_new_5yr,
+            baseline_pct_5yr = pct_change_5yr,
+            adu_net_5yr  = ifelse(county_fips == PHL_FIPS, base_adus, NA),
+            adu_low_5yr  = ifelse(county_fips == PHL_FIPS, adu_low,   NA),
+            adu_high_5yr = ifelse(county_fips == PHL_FIPS, adu_high,  NA)) |>
+  write_csv("output/scenario_tool_counties.csv")
+```
+
+# Limitations
+
+- **Placeholders.** The completion rate, manufactured homes, economic multipliers, uptake, remaining balance and lot buffer are assumptions. Section 2.5 shows which of them matter most.
+- **ADU estimate is Philadelphia only.** The challenge wants statewide totals, and other counties need parcel data before the parcel model can run there.
+- **Market values are assessments,** not appraisals (FHFA UAD tract percentiles are the alternative).
+- **Income is an area share, not the household's own.** Each parcel's DTI chance comes from its block group's owner incomes.
+- **Lot fit is approximate.** It doesn't check setbacks, alleys or the rest of the L&I checklist.
+- **Homes lost** uses the ACS stock of abandoned units, available only for larger counties.

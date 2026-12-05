@@ -1,0 +1,14 @@
+sf
+dplyr
+tidyr
+purrr
+stringr
+readr
+httr
+tidycensus
+tigris
+ggplot2
+scales
+knitr
+leaflet
+patchwork
