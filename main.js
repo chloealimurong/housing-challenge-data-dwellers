@@ -50,7 +50,56 @@ let data = null;
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
-const num = (id) => parseFloat($(id).value);
+const inputVal = (id) => parseFloat($(id).value);   // the assumption as typed
+
+// ---------- policy options: each one adjusts assumptions (PLACEHOLDER sizes) ----------
+const POLICIES = {
+  baseline: [],
+  adu: [
+    { id: "aduGrant", label: "$25k ADU grant", why: "borrow $25k less", effect: { subsidy: { add: 25000 } } },
+    { id: "aduPlans", label: "Pre-approved ADU plans", why: "cost −15%, uptake ×1.5",
+      effect: { costSqft: { mult: 0.85 }, uptake: { mult: 1.5 } } },
+    { id: "aduSmall", label: "Allow smaller ADUs (400 sqft)", why: "cheaper, more lots fit",
+      effect: { aduSqft: { set: 400 }, lotDet: { mult: 1.3 }, lotAtt: { mult: 2 } } },
+  ],
+  tod: [
+    { id: "tod4", label: "Up to 4 homes per lot near transit", why: "3 extra units per lot", effect: { todExtra: { set: 3 } } },
+    { id: "tod1mi", label: "Count 1 mile from stops", why: "buffer 1 mile", effect: { todMiles: { set: 1 } } },
+    { id: "todByRight", label: "By-right approval near transit", why: "redevelopment ×1.5", effect: { todRedev: { mult: 1.5 } } },
+  ],
+  fees: [
+    { id: "feeWaive", label: "Waive fees fully", why: "cut $50k, not $25k", effect: { feeCut: { set: 50000 } } },
+    { id: "feeParking", label: "Pair with a parking cut", why: "hard cost −10%", effect: { hardUnit: { mult: 0.9 } } },
+    { id: "feeFast", label: "Faster permitting", why: "soft cost −10%", effect: { softCost: { mult: 0.9 } } },
+  ],
+};
+const activePolicies = new Set();
+
+// An assumption after the ticked policy options are applied
+const num = (id) => applyPolicies(id, inputVal(id));
+function applyPolicies(id, v) {
+  for (const list of Object.values(POLICIES)) for (const p of list) {
+    const e = activePolicies.has(p.id) && p.effect[id];
+    if (!e) continue;
+    if ("set" in e) v = e.set;
+    if ("mult" in e) v *= e.mult;
+    if ("add" in e) v += e.add;
+  }
+  return v;
+}
+
+function showPolicies() {
+  const list = POLICIES[scenario];
+  $("policies").innerHTML = list.length
+    ? `<label>Policy options</label>` + list.map((p) => `
+        <label class="policy"><input type="checkbox" data-p="${p.id}" ${activePolicies.has(p.id) ? "checked" : ""}>
+          ${p.label} <span class="note">(${p.why})</span></label>`).join("")
+    : `<span class="note">Baseline = current rules, no policy change.</span>`;
+  $("policies").querySelectorAll("input").forEach((box) => box.addEventListener("change", () => {
+    box.checked ? activePolicies.add(box.dataset.p) : activePolicies.delete(box.dataset.p);
+    render(); drawMap();
+  }));
+}
 const fmt = (x) => Math.round(x).toLocaleString();
 const pct = (x) => (x * 100).toFixed(2) + "%";
 
@@ -166,7 +215,7 @@ function baseline(d) {
 
 // ADU: owners whose home equity and income cover the build (ADU_decision_maker_v2)
 function aduHomes(d, uptake = num("uptake")) {
-  const need = 0.9 * num("costSqft") * num("aduSqft");       // mortgage covers 90%
+  const need = Math.max(0.9 * num("costSqft") * num("aduSqft") - num("subsidy"), 0); // mortgage covers 90%, less any grant
   const r = num("rate") / 12, n = 20 * 12;
   const payment = need * r / (1 - Math.pow(1 + r, -n));
   const incomeNeeded = (12 * payment) / 0.45;                 // DTI <= 45%
@@ -206,14 +255,28 @@ function todHomes(d, redev = num("todRedev")) {
   return (d.sfDet + d.sfAtt) * cov * num("todExtra") * redev;
 }
 
-// Developer fee cut (developer_fee_SCHEMA): a project is built when
+// Hard cost per unit: BPS permit value ÷ units (data/bps_hard_cost.json, made by R/bps_hard_cost.R).
+// Uses the county, then the state, then the US value. A typed value overrides it.
+let bpsCost = {};
+fetch("data/bps_hard_cost.json").then((r) => r.json())
+  .then((j) => { bpsCost = j; render(); drawMap(); }).catch(() => {});
+function hardCost(d) {
+  const typed = $("hardUnit").value.trim();
+  if (typed) return { cost: parseFloat(typed), source: "your input" };
+  if (bpsCost[d.fips]) return { cost: bpsCost[d.fips], source: "BPS, this county" };
+  if (bpsCost[d.fips.slice(0, 2)]) return { cost: bpsCost[d.fips.slice(0, 2)], source: "BPS, state average" };
+  if (bpsCost.US) return { cost: bpsCost.US, source: "BPS, US average" };
+  return { cost: 225000, source: "placeholder (BPS file not found)" };
+}
+
+// Developer fee cut (developer_fee_decision_maker_v2): a project is built when
 // NOI / development cost clears the required yield on cost (cap rate + spread).
 // New construction = baseline x (share of rents that clear with the cut / share without).
 function feeHomes(d, cap = num("capRate")) {
   const required = cap + num("spread");
-  const hard = num("hardSqft") * num("unitSqft");
-  const costOld = hard + num("softCost");
-  const costNew = costOld - num("feeCut");
+  const hard = hardCost(d).cost;
+  const costOld = hard + inputVal("softCost");                                              // today
+  const costNew = applyPolicies("hardUnit", hard) + num("softCost") - num("feeCut");      // with policies
   const noiPerRent = 12 * num("occupancy") * (1 - num("opex")); // $ NOI per $1 monthly rent
   const feasOld = shareAbove(d.rent, RENT_LO, RENT_HI, required * costOld / noiPerRent);
   const feasNew = shareAbove(d.rent, RENT_LO, RENT_HI, required * costNew / noiPerRent);
@@ -261,11 +324,11 @@ const EXPLAIN = {
   ],
   adu: [
     "Driver: owners of single-family homes whose equity covers 90% of the ADU cost and whose income keeps DTI at or under 45%.",
-    "Uptake (the share who actually build) moves the result most; the range shows 1%–4%.",
+    "Uptake (the share who actually build) moves the result most; the range halves and doubles it.",
     "Can't tell you: lot-by-lot rules, setbacks, or local permit hurdles.",
   ],
   tod: [
-    "Driver: single-family lots within the transit buffer that are allowed extra units, times the share redeveloped in 5 years (range 0.5%–2%).",
+    "Driver: single-family lots within the transit buffer that are allowed extra units, times the share redeveloped in 5 years (the range halves and doubles it).",
     "Transit stops come from the BTS National Transit Map; a county's share of land near a stop sets how many lots qualify.",
     "Can't tell you: service frequency, which lots are actually zoned residential, or local parking rules.",
   ],
@@ -281,8 +344,8 @@ function render() {
   const base = baseline(data);
   const results = {
     baseline: { net: base, lo: base, hi: base },
-    adu: { net: base + aduHomes(data), lo: base + aduHomes(data, 0.01), hi: base + aduHomes(data, 0.04) },
-    tod: { net: base + todHomes(data), lo: base + todHomes(data, 0.005), hi: base + todHomes(data, 0.02) },
+    adu: { net: base + aduHomes(data), lo: base + aduHomes(data, num("uptake") / 2), hi: base + aduHomes(data, num("uptake") * 2) },
+    tod: { net: base + todHomes(data), lo: base + todHomes(data, num("todRedev") / 2), hi: base + todHomes(data, num("todRedev") * 2) },
     fees: (() => {
       const a = feeHomes(data, num("capRate") + 0.005), b = feeHomes(data, num("capRate") - 0.005);
       return { net: base + feeHomes(data), lo: base + Math.min(a, b), hi: base + Math.max(a, b) };
@@ -313,7 +376,13 @@ function render() {
       <div>${ok(x) ? pct(x.net / data.units) : "–"}</div>
     </div>`).join("");
 
-  $("explain").innerHTML = EXPLAIN[scenario].map((t) => `<li>${t}</li>`).join("");
+  const on = POLICIES[scenario].filter((p) => activePolicies.has(p.id)).map((p) => p.label);
+  const lines = [...EXPLAIN[scenario], ...(on.length ? [`Policy options on: ${on.join(", ")}.`] : [])];
+  if (scenario === "fees") {
+    const h = hardCost(data);
+    lines.push(`Hard cost used: $${fmt(h.cost)} per unit (${h.source}).`);
+  }
+  $("explain").innerHTML = lines.map((t) => `<li>${t}</li>`).join("");
 }
 
 // ---------- backtest: rural vs urban counties ----------
@@ -501,6 +570,7 @@ document.querySelectorAll(".scenarios button").forEach((btn) =>
     document.querySelectorAll(".scenarios button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     scenario = btn.dataset.s;
+    showPolicies();
     render();
   })
 );
@@ -518,4 +588,5 @@ function start() {
 }
 $("key").addEventListener("change", start);
 try { $("key").value = localStorage.getItem("censusKey") || ""; } catch {}
+showPolicies();
 start();
