@@ -25,10 +25,25 @@ const VARS = {
   withMort: "B25081_002E",  // with a mortgage
   ownDet: "B25032_003E",    // owner-occupied, 1-unit detached
   ownAtt: "B25032_004E",    // owner-occupied, 1-unit attached
+  sfDet: "B25024_002E",     // all 1-unit detached homes
+  sfAtt: "B25024_003E",     // all 1-unit attached homes
 };
 const INCOME = Array.from({ length: 11 }, (_, i) => `B25118_${String(i + 3).padStart(3, "0")}E`);
 const INC_LO = [0, 5, 10, 15, 20, 25, 35, 50, 75, 100, 150].map((x) => x * 1000);
 const INC_HI = [5, 10, 15, 20, 25, 35, 50, 75, 100, 150, 250].map((x) => x * 1000);
+// Contract rent brackets (B25056_003 to _026)
+const RENT = Array.from({ length: 24 }, (_, i) => `B25056_${String(i + 3).padStart(3, "0")}E`);
+const RENT_LO = [0, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750,
+                 800, 900, 1000, 1250, 1500, 2000, 2500, 3000, 3500];
+const RENT_HI = [...RENT_LO.slice(1), 5000];
+
+// Share of a bracketed distribution at or above a threshold (linear within brackets)
+function shareAbove(counts, lo, hi, threshold) {
+  const total = counts.reduce((a, b) => a + b, 0);
+  const above = counts.reduce((s, c, i) =>
+    s + c * Math.min(Math.max((hi[i] - threshold) / (hi[i] - lo[i]), 0), 1), 0);
+  return total ? above / total : 0;
+}
 
 let scenario = "baseline";
 let data = null;
@@ -81,19 +96,21 @@ async function loadCounties() {
     rows.map(([name, , county]) => `<option value="${county}">${name.split(",")[0]}</option>`).join("");
   $("place").innerHTML = `<option value="">Whole county</option>`;
   $("place").disabled = true;
-  backtestErr = {};
+  backtestErr = {}; tractFeatures = []; tractData = {};
   d3.select("#map").call(zoom.transform, d3.zoomIdentity);
   await Promise.all([loadData(), loadCountyData()]);
 }
 
 async function loadCountyData() {
-  const get = ["NAME", ...Object.values(VARS), ...INCOME].join(",");
+  const get = ["NAME", ...Object.values(VARS), ...INCOME, ...RENT].join(",");
   const rows = await acs(get, "county:*", `state:${$("state").value}`);
   countyData = Object.fromEntries(rows.slice(1).map((r) => {
     const d = parseRow(rows[0], r);
     return [d.fips, d];
   }));
   drawMap();
+  loadStops().then(() => { render(); drawMap(); })
+    .catch(() => ($("status").textContent = "Couldn't load transit stops (National Transit Map)."));
 }
 
 // Cities and towns inside a county (Census "county subdivisions")
@@ -101,6 +118,7 @@ async function loadPlaces() {
   const st = $("state").value, co = $("county").value;
   $("place").innerHTML = `<option value="">Whole county</option>`;
   $("place").disabled = !co;
+  loadTracts().catch((e) => ($("status").textContent = "Couldn't load tracts: " + e.message));
   if (co) {
     const rows = (await acs("NAME", "county subdivision:*", `state:${st} county:${co}`))
       .slice(1).sort((a, b) => a[0].localeCompare(b[0]));
@@ -117,14 +135,16 @@ function parseRow(header, values) {
   const clean = (v) => (v >= 0 ? v : NaN); // ACS uses negative codes for missing
   const d = Object.fromEntries(Object.entries(VARS).map(([k, v]) => [k, clean(raw[v])]));
   d.income = INCOME.map((v) => clean(raw[v]) || 0);
+  d.rent = RENT.map((v) => clean(raw[v]) || 0);
   d.name = values[header.indexOf("NAME")]?.split(",")[0];
   d.fips = values[header.indexOf("state")] + (values[header.indexOf("county")] || "");
+  d.geoid = d.fips + (values[header.indexOf("tract")] || "");   // 11 digits for a tract
   return d;
 }
 async function loadData() {
   $("status").textContent = "Loading ACS data…";
   try {
-    const get = [...Object.values(VARS), ...INCOME].join(",");
+    const get = [...Object.values(VARS), ...INCOME, ...RENT].join(",");
     const st = $("state").value, co = $("county").value, pl = $("place").value;
     const rows = pl ? await acs(get, `county subdivision:${pl}`, `state:${st} county:${co}`)
                : co ? await acs(get, `county:${co}`, `state:${st}`)
@@ -158,16 +178,80 @@ function aduHomes(d, uptake = num("uptake")) {
   const shareValue = 1 - normCdf((Math.log(valueNeeded) - Math.log(d.p50)) / sd);
 
   // Share of owner households earning enough (linear within income brackets)
-  const total = d.income.reduce((a, b) => a + b, 0);
-  const above = d.income.reduce((sum, c, i) =>
-    sum + c * Math.min(Math.max((INC_HI[i] - incomeNeeded) / (INC_HI[i] - INC_LO[i]), 0), 1), 0);
-  const shareIncome = total ? above / total : 0;
+  const shareIncome = shareAbove(d.income, INC_LO, INC_HI, incomeNeeded);
 
   const lotOk = d.ownDet * num("lotDet") + d.ownAtt * num("lotAtt");
   return lotOk * (shareValue || 0) * shareIncome * uptake;
 }
 
-// Fee cut: PLACEHOLDER until the team builds this model
+// TOD (TOD_-_Data_Schema_for_Model): single-family lots near transit stops can add units.
+// Share of a county's land within the buffer of a stop, allowing for overlapping buffers.
+function todCoverage(fips) {
+  const tract = fips.length === 11;
+  const stops = tract ? stopsByTract[fips] : stopsByCounty[fips];
+  const area = tract ? tractArea[fips] : countyArea[fips];
+  if (stops === undefined || !area) return NaN;
+  const buffer = Math.PI * (num("todMiles") * 1.609) ** 2;   // km²
+  return 1 - Math.exp(-stops * buffer / area);
+}
+function todHomes(d, redev = num("todRedev")) {
+  let cov;
+  if (d.geoid.length === 11) cov = todCoverage(d.geoid);      // a tract
+  else if (d.fips.length === 5) cov = todCoverage(d.fips);    // county or a town in it
+  else {                                                       // whole state: weighted by lots
+    const cs = Object.values(countyData);
+    const w = cs.reduce((s, c) => s + (c.sfDet + c.sfAtt), 0);
+    cov = cs.reduce((s, c) => s + todCoverage(c.fips) * (c.sfDet + c.sfAtt), 0) / w;
+  }
+  return (d.sfDet + d.sfAtt) * cov * num("todExtra") * redev;
+}
+
+// Developer fee cut (developer_fee_SCHEMA): a project is built when
+// NOI / development cost clears the required yield on cost (cap rate + spread).
+// New construction = baseline x (share of rents that clear with the cut / share without).
+function feeHomes(d, cap = num("capRate")) {
+  const required = cap + num("spread");
+  const hard = num("hardSqft") * num("unitSqft");
+  const costOld = hard + num("softCost");
+  const costNew = costOld - num("feeCut");
+  const noiPerRent = 12 * num("occupancy") * (1 - num("opex")); // $ NOI per $1 monthly rent
+  const feasOld = shareAbove(d.rent, RENT_LO, RENT_HI, required * costOld / noiPerRent);
+  const feasNew = shareAbove(d.rent, RENT_LO, RENT_HI, required * costNew / noiPerRent);
+  const newBuild = (d.built2020 / ACS_NEW_YEARS) * HORIZON;
+  return feasOld > 0 ? newBuild * (feasNew / feasOld - 1) : 0;
+}
+
+// ---------- transit stops (BTS National Transit Map) ----------
+const NTM = "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/" +
+            "NTAD_National_Transit_Map_Stops/FeatureServer/0/query";
+let stopsByCounty = {}, countyArea = {}, stopPts = [];
+
+async function loadStops() {
+  stopsByCounty = {}; stopPts = [];
+  const features = await stateFeatures();
+  const [[w, s], [e, n]] = d3.geoBounds({ type: "FeatureCollection", features });
+  const pts = [];
+  for (let offset = 0; ; ) {               // the service returns 2,000 stops per page
+    const p = new URLSearchParams({ where: "1=1", geometry: `${w},${s},${e},${n}`,
+      geometryType: "esriGeometryEnvelope", inSR: 4326, spatialRel: "esriSpatialRelIntersects",
+      returnGeometry: true, outSR: 4326, f: "json", resultOffset: offset, resultRecordCount: 2000 });
+    const page = (await (await fetch(`${NTM}?${p}`)).json()).features || [];
+    pts.push(...page.map((f) => [f.geometry.x, f.geometry.y]));
+    offset += page.length;
+    if (page.length < 2000) break;
+  }
+  stopPts = pts;
+  for (const f of features) {              // count stops inside each county
+    stopsByCounty[f.id] = countInside(f, pts);
+    countyArea[f.id] = d3.geoArea(f) * 6371 ** 2;   // km²
+  }
+  countTractStops();
+}
+
+function countInside(f, pts) {
+  const [[a, b], [c, d]] = d3.geoBounds(f);
+  return pts.filter(([x, y]) => x >= a && x <= c && y >= b && y <= d && d3.geoContains(f, [x, y])).length;
+}
 
 // ---------- render ----------
 const EXPLAIN = {
@@ -181,10 +265,14 @@ const EXPLAIN = {
     "Can't tell you: lot-by-lot rules, setbacks, or local permit hurdles.",
   ],
   tod: [
-    "Placeholder: transit-oriented density doesn't have a model yet (the team still needs to set a transit-stop distance).",
+    "Driver: single-family lots within the transit buffer that are allowed extra units, times the share redeveloped in 5 years (range 0.5%–2%).",
+    "Transit stops come from the BTS National Transit Map; a county's share of land near a stop sets how many lots qualify.",
+    "Can't tell you: service frequency, which lots are actually zoned residential, or local parking rules.",
   ],
   fees: [
-    "Placeholder: the 50% development fee cut ($50,000 per unit in fees) doesn't have a model yet.",
+    "Driver: a project is built when its rent-based NOI ÷ development cost clears the required yield (cap rate + spread). Cutting the fee lowers cost, so more rents clear.",
+    "New construction grows by (share clearing with the cut ÷ share clearing without). The range moves the cap rate ±0.5 pt.",
+    "Can't tell you: whether savings reach renters, local fee schedules, or lot supply. Small areas with few high rents can swing a lot.",
   ],
 };
 
@@ -194,15 +282,18 @@ function render() {
   const results = {
     baseline: { net: base, lo: base, hi: base },
     adu: { net: base + aduHomes(data), lo: base + aduHomes(data, 0.01), hi: base + aduHomes(data, 0.04) },
-    tod: null,  // placeholder
-    fees: null, // placeholder
+    tod: { net: base + todHomes(data), lo: base + todHomes(data, 0.005), hi: base + todHomes(data, 0.02) },
+    fees: (() => {
+      const a = feeHomes(data, num("capRate") + 0.005), b = feeHomes(data, num("capRate") - 0.005);
+      return { net: base + feeHomes(data), lo: base + Math.min(a, b), hi: base + Math.max(a, b) };
+    })(),
   };
   const r = results[scenario];
 
   $("today").textContent = fmt(data.units);
-  if (!r) { // placeholder scenario
+  if (!r || !Number.isFinite(r.net)) { // still loading (transit stops)
     ["net", "pct"].forEach((id) => ($(id).textContent = "–"));
-    ["netRange", "pctRange"].forEach((id) => ($(id).textContent = "model coming soon"));
+    ["netRange", "pctRange"].forEach((id) => ($(id).textContent = "loading transit stops…"));
   } else {
     $("net").textContent = fmt(r.net);
     $("pct").textContent = pct(r.net / data.units);
@@ -212,13 +303,14 @@ function render() {
   }
 
   const names = { baseline: "Baseline", adu: "ADUs", tod: "Transit-oriented", fees: "50% fee cut" };
-  const max = Math.max(...Object.values(results).map((x) => (x ? x.net : 0)), 1);
+  const ok = (x) => x && Number.isFinite(x.net);
+  const max = Math.max(...Object.values(results).map((x) => (ok(x) ? x.net : 0)), 1);
   $("bars").innerHTML = Object.entries(results).map(([s, x]) => `
     <div class="bar-row">
       <div>${names[s]}</div>
-      <div>${x ? `<div class="bar ${s === scenario ? "selected" : ""}" style="width:${Math.max(x.net / max, 0) * 100}%"></div>`
-              : `<span class="placeholder">PLACEHOLDER</span>`}</div>
-      <div>${x ? pct(x.net / data.units) : "–"}</div>
+      <div>${ok(x) ? `<div class="bar ${s === scenario ? "selected" : ""}" style="width:${Math.max(x.net / max, 0) * 100}%"></div>`
+              : `<span class="note">loading…</span>`}</div>
+      <div>${ok(x) ? pct(x.net / data.units) : "–"}</div>
     </div>`).join("");
 
   $("explain").innerHTML = EXPLAIN[scenario].map((t) => `<li>${t}</li>`).join("");
@@ -274,6 +366,46 @@ async function runBacktest() {
   }
 }
 
+// ---------- tracts for the selected county (map drill-down) ----------
+const TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/10/query";
+let tractData = {}, tractFeatures = [], stopsByTract = {}, tractArea = {};
+
+async function loadTracts() {
+  const st = $("state").value, co = $("county").value;
+  tractData = {}; tractFeatures = [];
+  if (!co) return drawMap();
+  $("status").textContent = "Loading census tracts…";
+  const get = ["NAME", ...Object.values(VARS), ...INCOME, ...RENT].join(",");
+  const p = new URLSearchParams({ where: `STATE='${st}' AND COUNTY='${co}'`, outFields: "GEOID",
+                                  outSR: 4326, f: "geojson" });
+  const [rows, geo] = await Promise.all([
+    acs(get, "tract:*", `state:${st} county:${co}`),
+    fetch(`${TIGER}?${p}`).then((r) => r.json()),
+  ]);
+  tractData = Object.fromEntries(rows.slice(1).map((r) => { const d = parseRow(rows[0], r); return [d.geoid, d]; }));
+  tractFeatures = geo.features.map((f) => {
+    // ArcGIS draws rings the opposite way to d3; flip them if the shape comes out "inside out"
+    if (d3.geoArea(f) > 2 * Math.PI) f.geometry.coordinates = f.geometry.type === "Polygon"
+      ? f.geometry.coordinates.map((r) => r.reverse())
+      : f.geometry.coordinates.map((poly) => poly.map((r) => r.reverse()));
+    f.id = f.properties.GEOID;
+    return f;
+  });
+  countTractStops();
+  $("status").textContent = "";
+  d3.select("#map").call(zoom.transform, d3.zoomIdentity);
+  drawMap();
+}
+
+function countTractStops() {
+  stopsByTract = {};
+  if (!stopPts.length) return;
+  for (const f of tractFeatures) {
+    stopsByTract[f.id] = countInside(f, stopPts);
+    tractArea[f.id] = d3.geoArea(f) * 6371 ** 2;
+  }
+}
+
 // ---------- map: counties in the selected state ----------
 const PAL = ["#ffffd9", "#edf8b1", "#c7e9b4", "#7fcdbb", "#41b6c4",
              "#1d91c0", "#225ea8", "#253494", "#081d58"];
@@ -282,21 +414,36 @@ let countyData = {}, backtestErr = {}, topo = null;
 const LAYERS = {
   baseline: { title: "Baseline growth, 5 yrs", value: (d) => baseline(d) / d.units, fmt: pct },
   adu: { title: "Homes added by ADUs (% of stock)", value: (d) => aduHomes(d) / d.units, fmt: pct },
-  error: { title: "Baseline error (predicted − actual)", value: (d) => backtestErr[d.fips],
+  tod: { title: "Homes added by transit-oriented density (% of stock)", value: (d) => todHomes(d) / d.units, fmt: pct },
+  fees: { title: "Homes added by the fee cut (% of stock)", value: (d) => feeHomes(d) / d.units, fmt: pct },
+  stops: { title: "Transit stops", value: (d) => (d.geoid.length === 11 ? stopsByTract[d.geoid] : stopsByCounty[d.fips]),
+           fmt: (x) => fmt(x) },
+  error: { title: "Baseline error (predicted − actual)", value: (d) => (d.geoid.length === 11 ? undefined : backtestErr[d.fips]),
            fmt: (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(2) + " pts", abs: true },
 };
+
+// County shapes for the selected state (US Census via us-atlas)
+async function stateFeatures() {
+  if (!topo) topo = await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json");
+  return topojson.feature(topo, topo.objects.counties).features
+    .filter((f) => f.id.startsWith($("state").value));
+}
 
 async function drawMap() {
   if (!Object.keys(countyData).length) return;
   const layerKey = $("layer").value;
-  if (layerKey === "error" && !Object.keys(backtestErr).length) return runBacktest(); // redraws when done
-  if (!topo) topo = await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json");
-
+  if (layerKey === "error" && !tractFeatures.length && !Object.keys(backtestErr).length)
+    return runBacktest(); // redraws when done
   const st = $("state").value;
-  const features = topojson.feature(topo, topo.objects.counties).features
-    .filter((f) => f.id.startsWith(st));
+  const tracts = tractFeatures.length > 0;                 // a county is selected
+  const features = tracts ? tractFeatures : await stateFeatures();
+  const lookup = tracts ? tractData : countyData;
+  $("mapTitle").textContent = tracts
+    ? `Map: census tracts in ${countyData[st + $("county").value]?.name || "this county"}`
+    : "Map: counties in this state";
+  $("backToState").style.display = tracts ? "inline-block" : "none";
   const layer = LAYERS[layerKey];
-  const val = (f) => countyData[f.id] && layer.value(countyData[f.id]);
+  const val = (f) => lookup[f.id] && layer.value(lookup[f.id]);
   const shade = (x) => (layer.abs ? Math.abs(x) : x);
   const values = features.map(val).filter(Number.isFinite);
   const color = d3.scaleQuantile().domain(values.map(shade)).range(PAL);
@@ -307,10 +454,10 @@ async function drawMap() {
   g.selectAll("path").data(features, (f) => f.id).join("path")
     .attr("d", path)
     .attr("fill", (f) => (Number.isFinite(val(f)) ? color(shade(val(f))) : "#eee"))
-    .attr("stroke", (f) => (f.id === st + $("county").value ? "#081d58" : "white"))
-    .attr("stroke-width", (f) => (f.id === st + $("county").value ? 2.5 : 0.5))
+    .attr("stroke", "white")
+    .attr("stroke-width", 0.5)
     .on("mousemove", (e, f) => {
-      const d = countyData[f.id];
+      const d = lookup[f.id];
       $("tip").style.display = "block";
       $("tip").style.left = e.pageX + 12 + "px";
       $("tip").style.top = e.pageY + 12 + "px";
@@ -318,12 +465,19 @@ async function drawMap() {
         Number.isFinite(val(f)) ? layer.fmt(val(f)) : "no data"}`;
     })
     .on("mouseleave", () => ($("tip").style.display = "none"))
-    .on("click", (e, f) => { $("county").value = f.id.slice(2); loadPlaces(); drawMap(); });
+    .on("click", (e, f) => { if (!tracts) { $("county").value = f.id.slice(2); loadPlaces(); } });
 
   // Legend: one swatch per color with the range it covers
   const breaks = [d3.min(values.map(shade)), ...color.quantiles(), d3.max(values.map(shade))];
   const lf = layer.abs ? (x) => (x * 100).toFixed(2) + " pts" : layer.fmt;
-  $("legend").innerHTML = `<b>${layer.title}${layer.abs ? " — color shows size of error" : ""}</b><br>` +
+  if (!values.length) {
+    $("legend").innerHTML = layerKey === "error" && tracts
+      ? "<b>The error check is county-level only.</b> Click \"Back to state\" to see it."
+      : "<b>No data for this layer yet.</b>";
+    return;
+  }
+  $("legend").innerHTML = `<b>${layer.title}${layer.abs ? " — color shows size of error" : ""}</b>` +
+    (tracts ? " <i>(tract estimates have wide margins of error)</i>" : "") + "<br>" +
     PAL.map((c, i) => `<span class="swatch" style="background:${c}"></span>${lf(breaks[i])}`).join(" ");
 }
 
@@ -335,6 +489,11 @@ $("resetZoom").addEventListener("click", () =>
   d3.select("#map").transition().duration(400).call(zoom.transform, d3.zoomIdentity));
 
 // ---------- events ----------
+$("backToState").addEventListener("click", () => {
+  $("county").value = "";
+  loadPlaces();
+  d3.select("#map").call(zoom.transform, d3.zoomIdentity);
+});
 $("layer").addEventListener("change", drawMap);
 $("btRun").addEventListener("click", runBacktest);
 document.querySelectorAll(".scenarios button").forEach((btn) =>
