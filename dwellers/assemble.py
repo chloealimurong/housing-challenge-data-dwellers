@@ -36,4 +36,3 @@ if __name__ == '__main__':
     out.with_suffix('.tmp').write_text(text + '\n')
     out.with_suffix('.tmp').replace(out)
     print(f"Built {out} with {len(pa['counties'])} counties and Python reference results.")
-

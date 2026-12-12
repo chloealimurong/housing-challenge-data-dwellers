@@ -1398,3 +1398,23 @@ dialog::backdrop {
     flex-wrap: wrap;
   }
 }
+
+@media (max-width: 360px) {
+  .math-flow {
+    padding: 10px 5px;
+    gap: 2px;
+  }
+  .math-flow b {
+    font-size: 14px;
+  }
+  .math-flow > span {
+    font-size: 15px;
+  }
+  .math-flow small {
+    font-size: 9px;
+  }
+  .math-side,
+  .drivers {
+    padding: 15px 12px;
+  }
+}

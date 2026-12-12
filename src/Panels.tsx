@@ -51,6 +51,19 @@ export function Assumptions({
 }) {
   const [tab, change] = useState(s)
   const r = results[tab]
+  // These shortcuts move existing controls. No extra effect is assumed for a label.
+  const examples: Record<Scenario, [string, string][]> = {
+    baseline: [],
+    adu: [['subsidy', 'Offer a $25,000 grant per ADU']],
+    tod: [
+      ['todExtra', 'Allow four homes per redeveloped lot'],
+      ['todMiles', 'Extend the radius to one mile'],
+    ],
+    fees: [
+      ['hardScale', 'Raise permit-based construction costs by 25%'],
+      ['softCost', 'Add $50,000 in other costs per unit'],
+    ],
+  }
   const priority = ['uptake', 'costSqft', 'rate', 'subsidy', 'todRedev', 'hardScale', 'capRate']
   const keys = Object.keys(specs)
     .filter((k) => specs[k].scope === tab)
@@ -84,6 +97,25 @@ export function Assumptions({
         Changes apply immediately. Open any assumption for its source and rationale. Ranges vary one input at
         a time.
       </p>
+      {examples[tab].length > 0 && (
+        <details className="expand mb-3">
+          <summary>Try illustrative changes</summary>
+          <p>
+            Each option sets an input to the high end of its test range. Clear the option to restore that
+            input’s default.
+          </p>
+          {examples[tab].map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 py-2">
+              <input
+                type="checkbox"
+                checked={p[key] === specs[key].high}
+                onChange={(e) => set({ ...p, [key]: e.target.checked ? specs[key].high : defaults[key] })}
+              />
+              {label}
+            </label>
+          ))}
+        </details>
+      )}
       {tab === 'fees' && (
         <label>
           Permit cost fallback
@@ -281,6 +313,8 @@ export function Detail({
   const { one, total, details } = inspect(rows, p)
   const single = rows.length === 1
   const county = rows[0]
+  const topIndex = details.reduce((best, d, i) => ((d[s] ?? 0) > (details[best][s] ?? 0) ? i : best), 0)
+  const topGain = details[topIndex][s] ?? 0
   const aduSteps: [string, number][] = [
     ['Owner-occupied houses', total('owners')],
     ['With space for an ADU', total('lotOk')],
@@ -342,6 +376,13 @@ export function Detail({
             to {pct(r.high / sum(rows, (a) => a.units))} in sensitivity tests. Components are rounded
             separately.
           </p>
+          {!single && s !== 'baseline' && r.delta > 0 && (
+            <p className="muted">
+              <b>{rows[topIndex].name}</b> accounts for {n(topGain)} additional homes, or{' '}
+              {pct(topGain / r.delta, 1)} of the modeled gain
+              {r.covered < r.total ? ' across counties with records' : ''}.
+            </p>
+          )}
           {s === 'adu' ? (
             <>
               <h3>Who could build an ADU?</h3>

@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile, access } from 'node:fs/promises'
 
@@ -157,6 +158,10 @@ test('mobile review, exploratory ADU size, historical comparator and sources', a
   await expect(page.locator('.notice')).toContainText('Exploratory')
   await fits()
   await button(page, 'Restore the benchmark').click()
+  await page.setViewportSize({ width: 320, height: 710 })
+  await fits()
+  expect(await page.locator('.math-flow').evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
   await button(page, 'Baseline check').click()
   await expect(page.locator('.doc')).toContainText('4.86 percentage points')
   await expect(page.locator('.doc')).toContainText('4.69 percentage points')
@@ -189,4 +194,40 @@ test('missing map, failed live connection and failed snapshot stay understandabl
   await page.route('**/pa.json', (r) => r.abort())
   await page.reload()
   await expect(page.getByRole('heading')).toHaveText('Housing data unavailable')
+})
+
+test('portable file works without a server or network', async ({ page, context }) => {
+  const file = 'output/submission/Pennsylvania-Explorer.html'
+  const full = await access('public/local/42101.json').then(
+    () => true,
+    () => false,
+  )
+  test.skip(!full && !process.env.CI, 'Offline packaging is exercised after make data')
+  await context.setOffline(true)
+  const network: string[] = []
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) network.push(r.url())
+  })
+  await page.goto(pathToFileURL(file).href)
+  await scenario(page, 'tod').click()
+  await expect(page.locator('.math-side')).toContainText('76.8%')
+  await county(page).selectOption('42101')
+  await expect(page.locator('[data-area]')).toHaveCount(408)
+  await expect(page.locator('.banner')).toContainText('58,430')
+  await button(page, 'Export report').click()
+  expect((await download(page, 'CSV')).toString()).toContain('42101000101')
+  expect(network).toEqual([])
+})
+
+test('illustrative policy choices are reversible and do not stack hidden effects', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Adjust assumptions').click()
+  await page.getByText('Try illustrative changes').click()
+  const grant = page.getByLabel('Offer a $25,000 grant per ADU')
+  await grant.check()
+  await expect(page.locator('#subsidy')).toHaveValue('25000')
+  await grant.uncheck()
+  await expect(page.locator('#subsidy')).toHaveValue('0')
+  await button(page, 'View results').click()
+  await expect(scenario(page, 'adu')).toContainText('+1,790')
 })

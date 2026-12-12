@@ -227,10 +227,8 @@ function App({ data }: { data: PA }) {
   const [shape, setShape] = useState<FeatureCollection | null>(null)
   const [context, setContext] = useState<FeatureCollection | null>(null)
   const rows = useMemo(() => costRows(data.counties, mode), [mode, data])
-  const statewide = useMemo(
-    () => (mode === 'team' && p === defaults ? data.reference : evaluate(rows, p)),
-    [rows, p, data, mode],
-  )
+  // Recompute from the current config even before regenerating the Python reference.
+  const statewide = useMemo(() => evaluate(rows, p), [rows, p])
   const county = rows.find((r) => r.fips === countyId) ?? null
   const localNow = local?.county === countyId ? local : null
   const selected =

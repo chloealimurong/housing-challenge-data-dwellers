@@ -25,6 +25,7 @@ test:
 	uv run --frozen python -m pytest -q
 	npm test
 	npm run build
+	@if test -f public/local/42101.json; then $(MAKE) portable; fi
 	npm run smoke
 
 check:

@@ -42,5 +42,13 @@ jobs:
           key: pa-data-${{ hashFiles('dwellers/*_sha256.json') }}
       - name: Validate source hashes and rebuild all geographies
         run: make data
+      - name: Compare rebuilt inputs before testing the model with numeric tolerances
+        run: |
+          git diff --exit-code -- public/pa-counties.json public/pa-context.json
+          git show HEAD:public/pa.json | jq -S 'del(.reference)' > "$RUNNER_TEMP/pinned.json"
+          jq -S 'del(.reference)' public/pa.json > "$RUNNER_TEMP/rebuilt.json"
+          diff -q "$RUNNER_TEMP/pinned.json" "$RUNNER_TEMP/rebuilt.json"
       - name: Test formulas, cross-language agreement, build and browser flows
         run: make test
+      - name: Check licenses and package advisories
+        run: make check
