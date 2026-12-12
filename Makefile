@@ -30,3 +30,8 @@ test:
 check:
 	npm audit
 	uv run --frozen python -m dwellers.licenses
+
+.PHONY: portable
+portable:
+	npx vite build --mode portable
+	node scripts/portable.mjs
