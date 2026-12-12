@@ -1,153 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Data Dwellers Scenario Tool</title>
-  <link rel="icon" href="data:,">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Alata&family=Zen+Kurenaido&display=swap" rel="stylesheet"> 
-  <style>
-    :root { --c1:#ffffd9; --c3:#c7e9b4; --c5:#41b6c4; --c7:#225ea8; --c8:#253494; --c9:#081d58; }
-    body, button, select, input { font-family: "Zen Kurenaido", sans-serif; }
-    h1, h2, h3, .card .value, label { font-family: "Alata", sans-serif; }
-    body { margin: 0; background: #fafaf7; color: #1a1a2e; }
-    header { background: var(--c9); color: white; padding: 16px 24px; }
-    header h1 { margin: 0; font-size: 20px; }
-    header p { margin: 4px 0 0; opacity: .8; font-size: 14px; }
-    main { max-width: 1000px; margin: 0 auto; padding: 24px; }
-    .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
-    label { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
-    select, input { font-size: 15px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
-    .scenarios button { font-size: 15px; padding: 8px 16px; border: 1px solid var(--c8);
-      background: white; color: var(--c8); border-radius: 20px; cursor: pointer; margin-right: 6px; }
-    .scenarios button.active { background: var(--c8); color: white; }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
-    .card { background: white; border-radius: 10px; padding: 16px; border: 1px solid #e5e5e5; }
-    .card .label { font-size: 12px; text-transform: uppercase; color: #666; }
-    .card .value { font-size: 28px; font-weight: 700; color: var(--c9); }
-    .card .range { font-size: 13px; color: #666; }
-    .bar-row { display: grid; grid-template-columns: 140px 1fr 80px; align-items: center; gap: 8px; margin: 6px 0; }
-    .bar { height: 22px; background: var(--c5); border-radius: 4px; }
-    .bar.selected { background: var(--c8); }
-    details { background: white; border: 1px solid #e5e5e5; border-radius: 10px; padding: 12px 16px; margin-top: 16px; }
-    .inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
-    .inputs input { width: 100%; box-sizing: border-box; }
-    #status { color: #a05a00; font-size: 14px; margin-top: 12px; }
-    #explain li { margin-bottom: 4px; }
-    .placeholder { font-size: 11px; font-weight: 700; color: #a05a00; background: #fbecd8;
-      padding: 2px 8px; border-radius: 10px; text-transform: uppercase; }
-    #map { width: 100%; height: auto; background: white; border-radius: 10px; margin-top: 8px; }
-    #map path { cursor: pointer; vector-effect: non-scaling-stroke; }
-    #map { cursor: grab; touch-action: none; }
-    #legend { margin: 8px 0 24px; line-height: 2; }
-    .swatch { display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin: 0 3px 0 8px; border: 1px solid #ddd; }
-    #tip { position: absolute; display: none; background: white; border: 1px solid #ccc; border-radius: 6px;
-      padding: 6px 10px; font-size: 13px; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
-    .note { font-size: 14px; color: #555; }
-    #policies { margin-top: 16px; padding: 12px 16px; background: white; border: 1px solid #e5e5e5; border-radius: 10px; }
-    label.policy { display: inline-flex; align-items: center; gap: 6px; text-transform: none; font-weight: 400;
-      font-family: "Zen Kurenaido", sans-serif; font-size: 15px; margin: 4px 18px 4px 0; cursor: pointer; }
-    .run { font-size: 15px; padding: 8px 16px; background: var(--c8); color: white; border: 0; border-radius: 20px; cursor: pointer; }
-    table { border-collapse: collapse; width: 100%; margin-top: 12px; background: white; font-size: 14px; }
-    th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; }
-    th { background: var(--c1); }
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore five-year housing supply scenarios across Pennsylvania's 67 counties. Compare reforms, inspect assumptions and export a reproducible report.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <title>Data Dwellers · Housing Policy Explorer</title>
 </head>
 <body>
-  <header>
-    <h1>Data Dwellers Scenario Tool</h1>
-    <p>Expected new homes over 5 years, from American Community Survey data, by state, county or city</p>
-  </header>
-
-  <main>
-    <div class="controls">
-      <div><label for="key">Census API key</label><input id="key" type="password" placeholder="paste key"></div>
-      <div><label for="state">1. State</label><select id="state"></select></div>
-      <div><label for="county">2. County</label><select id="county"></select></div>
-      <div><label for="place">3. City / town</label><select id="place" disabled></select></div>
-      <div class="scenarios">
-        <label>4. Policy scenario</label>
-        <button data-s="baseline" class="active">Baseline</button>
-        <button data-s="adu">ADUs</button>
-        <button data-s="tod">Transit-oriented density</button>
-        <button data-s="fees">50% fee cut</button>
-      </div>
-    </div>
-    <div id="policies"></div>
-    <div id="status">Paste your Census API key to start. <a href="https://api.census.gov/data/key_signup.html" target="_blank">Get a free key</a>.</div>
-
-    <div class="cards">
-      <div class="card"><div class="label">Homes today</div><div class="value" id="today">–</div></div>
-      <div class="card"><div class="label">Net new homes, 5 yrs</div><div class="value" id="net">–</div><div class="range" id="netRange"></div></div>
-      <div class="card"><div class="label">Percent change</div><div class="value" id="pct">–</div><div class="range" id="pctRange"></div></div>
-    </div>
-
-    <h3 id="mapTitle">Map: counties in this state</h3>
-    <select id="layer">
-      <option value="baseline">Baseline growth</option>
-      <option value="adu">Homes added by ADUs</option>
-      <option value="tod">Homes added by transit-oriented density</option>
-      <option value="fees">Homes added by the fee cut</option>
-      <option value="stops">Transit stops</option>
-      <option value="error">Baseline error (rural vs. urban check)</option>
-    </select>
-    <button id="resetZoom" class="run">Reset zoom</button>
-    <button id="backToState" class="run" style="display:none">← Back to state</button>
-    <span class="note">Scroll or pinch to zoom, drag to move, click a county to see its census tracts.</span>
-    <svg id="map"></svg>
-    <div id="legend" class="note"></div>
-    <div id="tip"></div>
-
-    <h3>Compare scenarios</h3>
-    <div id="bars"></div>
-
-    <details open>
-      <summary><strong>What drives this and what it can't tell you</strong></summary>
-      <ul id="explain"></ul>
-    </details>
-
-    <h3>How well does the baseline work? Rural vs. urban counties</h3>
-    <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS.
-      A county counts as rural when at least half its people live in rural areas (2020 Census).
-      <strong>Error</strong> is predicted minus actual growth in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
-    <button id="btRun" class="run">Run for selected state</button>
-    <span id="btStatus" class="note"></span>
-    <table id="btSummary"></table>
-    <details>
-      <summary>Every county, largest error first</summary>
-      <table id="btCounties"></table>
-    </details>
-    <p class="note">Only the baseline can be checked this way; no state has made the ADU or fee changes yet, so those scenarios have no actual results to compare against.</p>
-
-    <details>
-      <summary><strong>Assumptions (change these)</strong></summary>
-      <div class="inputs">
-        <div><label>Loss rate / yr</label><input id="lossRate" type="number" step="0.001" value="0.002"></div>
-        <div><label>ADU cost per sqft ($)</label><input id="costSqft" type="number" value="600"></div>
-        <div><label>ADU size (sqft)</label><input id="aduSqft" type="number" value="600"></div>
-        <div><label>HELOC rate</label><input id="rate" type="number" step="0.0025" value="0.075"></div>
-        <div><label>ADU subsidy ($)</label><input id="subsidy" type="number" value="0"></div>
-        <div><label>ADU uptake, 5 yrs</label><input id="uptake" type="number" step="0.005" value="0.02"></div>
-        <div><label>Lot fits ADU: detached</label><input id="lotDet" type="number" step="0.05" value="0.5"></div>
-        <div><label>Lot fits ADU: attached</label><input id="lotAtt" type="number" step="0.05" value="0.1"></div>
-        <div><label>TOD: buffer around stops (miles)</label><input id="todMiles" type="number" step="0.25" value="0.5"></div>
-        <div><label>TOD: extra units allowed per lot</label><input id="todExtra" type="number" step="1" value="2"></div>
-        <div><label>TOD: lots redeveloped, 5 yrs</label><input id="todRedev" type="number" step="0.005" value="0.01"></div>
-        <div><label>Fees: market cap rate</label><input id="capRate" type="number" step="0.0025" value="0.055"></div>
-        <div><label>Fees: development spread</label><input id="spread" type="number" step="0.0025" value="0.015"></div>
-        <div><label>Fees: occupancy</label><input id="occupancy" type="number" step="0.01" value="0.95"></div>
-        <div><label>Fees: operating cost (% of rent)</label><input id="opex" type="number" step="0.05" value="0.35"></div>
-        <div><label>Fees: hard cost per unit ($) — blank uses BPS</label><input id="hardUnit" type="number" placeholder="from BPS"></div>
-        <div><label>Fees: soft cost per unit ($)</label><input id="softCost" type="number" value="50000"></div>
-        <div><label>Fees: fee cut per unit ($)</label><input id="feeCut" type="number" value="25000"></div>
-      </div>
-    </details>
-  </main>
-
-  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-  <script src="main.js"></script>
+  <div id="root"><p style="font:16px system-ui;padding:2rem">Loading Pennsylvania housing data…</p></div>
+  <noscript>Enable JavaScript to explore the model.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

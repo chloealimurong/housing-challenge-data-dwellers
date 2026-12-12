@@ -1,0 +1,13 @@
+[project]
+name = "data-dwellers"
+version = "1.0.0"
+description = "Reproducible Pennsylvania housing policy scenarios"
+requires-python = ">=3.11"
+dependencies = ["polars>=1.35,<2", "openpyxl>=3.1.5,<4"]
+
+[dependency-groups]
+dev = ["pytest>=8.4,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

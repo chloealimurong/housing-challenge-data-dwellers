@@ -1,62 +1,19 @@
-# Repository Setup Guide
+# Repository verification
 
-Some of the challenge's security requirements are GitHub **repository settings**, not files. The "Use this template" button copies files but cannot flip these switches for you, so turn them on right after you create your repository. All of these features are **free for public repositories**.
+The release requires a public repository with a runnable default branch. A local checkout alone cannot demonstrate the hosted security settings. A repository administrator should verify each control and retain the evidence with the final commit.
 
-Do this once, at the start.
+1. Confirm repository visibility, contributor permissions and the release branch. Obtain team approval before publishing the candidate.
+2. In GitHub's security settings, verify secret scanning and push protection. Review open alerts. Rotate any exposed credentials promptly. Enable private vulnerability reporting for confidential reports.
+3. Use the [advanced CodeQL workflow](../.github/workflows/codeql.yml) for both Python and JavaScript/TypeScript. Check for conflicting default setup. Confirm both analyses run against the release commit and review their findings.
+4. Verify dependency graph and Dependabot alerts. The [update schedule](../.github/dependabot.yml) covers npm, uv and GitHub Actions. A checked-in schedule alone cannot establish alert status.
+5. Verify the [CI workflow](../.github/workflows/ci.yml) completes with the full Pennsylvania data build and browser tests. Resolve any open critical or high alerts or document an accepted justification with supporting evidence.
+6. Under **Insights → Dependency graph → Export SBOM**, export the final SPDX JSON. Compare every dependency and version with the [inventory](DEPENDENCIES.md), the lockfiles, the action pins and [disclosures](DISCLOSURES.md). Resolve discrepancies, unknown terms and conflicts. Repeat after dependency changes.
+7. Test public links in a signed-out browser. Confirm the public tool retains its notices, all tract files load, the video plays without an account and every PDF opens. Only the Team Leader submits the final pushed commit SHA and verified links.
 
-# 1. Make the repository public
+## Protect the existing site before merging
 
-Submissions must be open source. Create the repo from the template as **Public** (or switch it to public under Settings → General → Danger Zone).
+At the December 12 check, Pages served the root of `main`. The new root HTML expects Vite to compile TypeScript. Serving that source directory directly will break the new application. A draft branch leaves the existing deployment unchanged.
 
-# 2. Enable secret scanning and push protection
+Before merging, coordinate the approved hosting change with the repository owner. Build with `make setup data test` and serve the resulting `dist/` including `LICENSE`, `NOTICE` and all 134 local tables and map files. GitHub Pages supports [a custom build workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) or a branch containing already built files. Preserve the prior deployment until the replacement is verified. Test at the project path, including a page reload, all four scenarios, Philadelphia tracts, downloads and the two public media links. Record the new source, approved SHA and rollback target.
 
-Stops committed credentials — and blocks you from pushing new ones.
-
-- Go to **Settings → Code security**.
-- Under **Secret scanning**, click **Enable**.
-- Under **Push protection**, click **Enable**.
-
-Reference: https://docs.github.com/code-security/secret-scanning/introduction/about-secret-scanning
-
-If a secret is ever detected, rotate (invalidate) it immediately — removing it from git history is not enough once it has been pushed.
-
-# 3. Enable code scanning (CodeQL)
-
-- Go to **Settings → Code security → Code scanning**.
-- Next to **CodeQL analysis**, choose **Set up → Default**.
-
-Default setup requires no workflow file and covers the common languages. If you need to customize it, use the advanced workflow at `.github/workflows/codeql.yml` instead and delete the default setup.
-
-If your language is not supported by CodeQL (for example, R or Julia), you cannot use it — rely on secret scanning, Dependabot, and dependency review, and note this in `docs/DISCLOSURES.md`.
-
-# 4. Confirm Dependabot alerts
-
-- Go to **Settings → Code security**.
-- Ensure **Dependabot alerts** is enabled.
-
-The `.github/dependabot.yml` in this template already schedules updates for your GitHub Actions. Uncomment the block for your language so it also watches your project dependencies.
-
-# 5. Turn on private vulnerability reporting
-
-- Go to **Settings → Code security**.
-- Enable **Private vulnerability reporting** so issues can be reported to you privately.
-
-# 6. Know how to export your SBOM
-
-You do not need a workflow to produce a software bill of materials. GitHub builds one automatically from your dependency manifests:
-
-- Go to **Insights → Dependency graph → Export SBOM** (SPDX JSON), or
-- Use the REST API: `GET /repos/{owner}/{repo}/dependency-graph/sbom`.
-
-Use this to complete the dependency table in `docs/DISCLOSURES.md`.
-
-# Quick verification
-
-Before you submit, confirm each of these shows as enabled under
-**Settings → Code security**:
-
-- [ ] Secret scanning
-- [ ] Push protection
-- [ ] Code scanning (CodeQL default setup **or** the advanced workflow)
-- [ ] Dependabot alerts
-- [ ] Private vulnerability reporting
+See [the challenge checklist](../SUBMISSION_CHECKLIST.md) for the remaining decisions.

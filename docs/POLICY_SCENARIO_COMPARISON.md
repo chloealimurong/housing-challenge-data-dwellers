@@ -1,37 +1,51 @@
 # Policy Scenario Comparison
 
-This is a required deliverable and the basis for the Policy Insight &
-Interpretation criterion. Rank the benchmark scenarios you addressed, explain what drives the differences, identify which assumptions matter most, and be honest about what the tool cannot say.
+**Pennsylvania • Five-year change in housing stock • Data Dwellers**
 
-You must model a baseline (housing production under current rules, with no policy changes) and at least three of the five benchmark scenarios:
+**Start by checking the opportunity near Philadelphia’s rail stations.** Transit density has the largest modeled gain, and Philadelphia County accounts for 77% of it. The ranking changes if the walkable area and the pace of redevelopment are both smaller than assumed. A statewide decision depends heavily on what builders could actually deliver in one county.
 
-1. Accessory Dwelling Units (ADUs)
-1. Missing Middle / Gentle Density
-1. Transit-Oriented Density
-1. Parking Requirement Reduction
-1. Development Fee Reduction
+## Scenarios addressed
 
-# Scenarios Addressed
+The baseline extends recent construction under current rules and subtracts losses. Each reform changes one policy relative to this same baseline. We count homes added to the stock over five years. The scenarios can affect the same sites, so adding the three estimates would risk double counting.
 
-[List the scenarios you modeled. If you defined additional scenarios with your mentor, list them here too.]
+## Ranking of results
 
-# Ranking of Results
+| Scenario | Additional homes over baseline | Total net change | Confidence in the size of the effect |
+| --- | --- | --- | --- |
+| 1. More density near major transit | +10,593 · range 4,300–21,185 | +58,430 | Low. Actual lot proximity and redevelopment are uncertain. |
+| 2. Halve development fees | +2,532 · range 973–4,088 | +50,370 | Low. Existing rents and permit valuations stand in for new projects. |
+| 3. Accessory dwelling units (ADUs) | +1,790 · range 378–9,588 | +49,628 | Low. Build costs, lot space and participation are uncertain. |
+| Current rules | Reference | +47,838 · range 18,939–76,736 | Low. The historical check missed substantial growth. |
 
-[Rank the scenarios by their modeled effect on housing supply, relative to the baseline. A table is the clearest format.]
+Each range changes one input at a time. A policy range holds the baseline fixed. A baseline range changes only the loss assumption. These are sensitivity tests. They assign no probability to any result. We round after summing counties, so displayed figures can differ by one home.
 
-| Scenario | Modeled effect vs. baseline | Confidence | Notes |
-| -------- | --------------------------- | ---------- | ----- |
-| [name]   | [e.g., +X units, or a range] | [low/med/high] | [context] |
+The transit total combines the full 67-county baseline with additional homes in the 54 counties where the source reports stops. They contain 96% of the state’s housing stock. We leave the other 13 counties’ transit effects unknown. A missing feed cannot establish the absence of service.
 
-# What Drives the Differences
+## What drives the differences
 
-[For each scenario, explain what in your model produces the result — which
-assumptions, data, or mechanics. Tie the numbers back to causes.]
+**Transit density.** Allow enough extra height or floor area to replace one home with three within half a mile of a rail, streetcar or metro station. The tool estimates about 530,000 nearby single-family homes. If 1% of those lots redevelop because of the change, two extra homes per lot yield the leading result. Philadelphia contributes about 8,138 homes. The model estimates proximity from station counts and land area. It cannot see where development rights are already in place.
 
-# Which Assumptions Matter Most
+**Development fees.** Cut total fees from $50,000 to $25,000 per unit. In Philadelphia, the monthly rent needed to cover the assumed return falls from $1,880 to $1,644. The share of existing cash rents clearing that threshold rises from 13.9% to 20.5%. Applied to a comparison pool of roughly 6,574 rental units, the difference implies about 435 extra homes in the county. Projects for sale, changes in land prices and rent reductions for tenants are outside this calculation.
 
-[Identify the assumptions that most influence the ranking. If a reviewer could change one input and flip the results, name it.]
+**ADUs.** Permit one detached or semi-detached ADU of at least 600 square feet on a lot with an existing single-family home, with no added parking. The tool screens owner-occupied properties for space, equity and payment capacity. About 89,505 pass under the assumptions. Two additional builds per hundred screened owners produce about 1,790 homes. The screen excludes rental properties and omits existing debt payments.
 
-# What the Tool Cannot Say
+## Which assumptions matter most
 
-[State the limits of your comparison. What questions do policymakers have that this tool does not answer? Where would over-interpreting the results be a mistake?]
+**Try three changes in the explorer.** With all other settings at their defaults, each of the first two changes alone leaves transit in first place. Applying both gives a different answer.
+
+| What changes | Transit additions | Fee-cut additions | ADU additions | Largest gain |
+| --- | --- | --- | --- | --- |
+| Reduce the radius to a quarter mile | 4,300 | 2,532 | 1,790 | Transit |
+| Return to half a mile and halve redevelopment to 0.5% | 5,296 | 2,532 | 1,790 | Transit |
+| Combine the quarter mile and 0.5% | 2,150 | 2,532 | 1,790 | Fee cut |
+| Keep both changes and raise ADU uptake to 3% | 2,150 | 2,532 | 2,685 | ADUs |
+
+At the default construction cost, ADUs pass the default fee result when more than about 2.83% of screened owners build. Alternatively, lowering the assumed ADU construction cost from $600 to $300 per square foot raises the modeled ADU gain to 9,588. Local bids and evidence of owners’ borrowing capacity could narrow that wide range.
+
+**Thin data change some local answers more than the statewide ranking.** Thirty-one counties need a substitute for the local multifamily permit valuation. They account for 6.6% of permitted units. Using statewide costs in place of all-building costs moves the fee estimate from 2,532 to 2,550. Using small multifamily samples where available gives 2,547. Increasing all valuations by 25% has a much larger effect, reducing the estimate to 1,261.
+
+## What the tool cannot say
+
+The model cannot establish a causal effect, predict rents or affordability, identify buildable parcels or rank public costs per home. In the historical check, the baseline underestimated statewide growth by about 69,210 homes. Its typical absolute error in rural counties exceeded the error from simply assuming no change. Treat small differences and rural estimates cautiously.
+
+Before relying on the ranking, check the share of Philadelphia station-area lots that gain new rights, obtain local ADU bids, and compare proposed rental projects with the assumed fee and construction costs. See the [Model & Assumptions Overview](MODEL_AND_ASSUMPTIONS.md) for the equations, evidence and historical check.
