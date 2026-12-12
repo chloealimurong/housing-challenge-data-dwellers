@@ -19,6 +19,7 @@ import {
   X,
   Radio,
   CalendarDays,
+  ChartBar,
 } from 'lucide-react'
 import type { FeatureCollection } from 'geojson'
 import { defaults, type Scenario, type Params } from './model'
@@ -39,10 +40,12 @@ import {
   type PA,
   type Results,
 } from './data'
+import { Rankings } from './Rankings'
 import { ImpactMap } from './Map'
 import { Assumptions, Detail, Methods, Validation } from './Panels'
 import { Exports } from './Export'
 import './style.css'
+import './rankings.css'
 
 const Live = lazy(() => import('./Live').then((m) => ({ default: m.Live })))
 const names = {
@@ -54,6 +57,7 @@ const names = {
 const icons = { baseline: House, adu: HousePlus, tod: TramFront, fees: Percent }
 const nav = [
   ['explore', 'Explorer', Compass],
+  ['counties', 'County rankings', ChartBar],
   ['validation', 'Baseline check', ChartNoAxesCombined],
   ['methods', 'Data & methods', BookOpen],
 ] as const
@@ -214,7 +218,11 @@ function Comparison({
 }
 
 function App({ data }: { data: PA }) {
-  const [page, setPage] = useState<Page>('explore')
+  const [page, setPage] = useState<Page>(
+    location.hash === '#counties' || document.documentElement.dataset.start === 'counties'
+      ? 'counties'
+      : 'explore',
+  )
   const [modal, open] = useState<Overlay>(null)
   const [s, choose] = useState<Scenario>('adu')
   const [p, update] = useState<Params>(defaults)
@@ -239,6 +247,12 @@ function App({ data }: { data: PA }) {
   const title = active?.name ?? 'Pennsylvania'
   const mapLocal = localNow && !['error', 'cost'].includes(layer)
   const goto = (to: Page) => {
+    if (to === 'counties') {
+      if (s === 'baseline') choose('adu')
+      if (layer !== 'rate' && layer !== 'homes') setLayer('homes')
+      setCounty('')
+      setLocalId('')
+    }
     setPage(to)
     open(null)
     window.scrollTo(0, 0)
@@ -311,7 +325,27 @@ function App({ data }: { data: PA }) {
         </div>
       </header>
       <main className="shell">
-        {showMap ? (
+        {page === 'counties' ? (
+          <Rankings
+            rows={rows}
+            results={statewide}
+            p={p}
+            s={s === 'baseline' ? 'adu' : s}
+            shape={shape}
+            context={context}
+            layer={layer === 'rate' ? 'rate' : 'homes'}
+            setLayer={setLayer}
+            choose={selectScenario}
+            openCounty={(r) => {
+              focus(r)
+              goto('explore')
+            }}
+            edit={() => open('inputs')}
+            reset={reset}
+            custom={customized}
+            methods={() => goto('methods')}
+          />
+        ) : showMap ? (
           <>
             <div className="hero">
               <div>
@@ -544,7 +578,7 @@ function App({ data }: { data: PA }) {
               layer={layer}
               state={statewide}
               results={results}
-              map={showMap}
+              map={showMap || page === 'counties'}
             />
           ) : modal === 'live' ? (
             <Suspense fallback={<p>Loading…</p>}>

@@ -24,6 +24,10 @@ The baseline includes all 67 counties. Transit gains cover the 54 counties with 
 
 The [policy brief](docs/POLICY_SCENARIO_COMPARISON.md) explains what to investigate before making a decision. This is a screening exercise. It cannot establish causation, construction commitments, affordability or buildable parcels.
 
+## Where would you pilot a reform?
+
+Open **County rankings** to compare total additions with additions per 1,000 existing homes. At the starting assumptions Montgomery leads in additional ADUs, while Chester leads relative to its housing stock. Select a county to see the calculation and sensitivity ranges. The [county comparison guide](docs/COUNTY_RANKINGS.md) includes a screenshot, the three policy comparisons and instructions to rebuild the brief and data.
+
 ## Run from a clean checkout
 
 Use a POSIX shell with Make, Node.js 22.12 or newer, npm, Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). The local rehearsal used Node 22.22, npm 10, Python 3.12 and uv 0.5.24. Initial setup requires internet access. No account, API key, external tile server or Java installation is required for the Pennsylvania benchmark.
