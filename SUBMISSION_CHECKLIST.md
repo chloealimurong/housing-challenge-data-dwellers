@@ -1,8 +1,8 @@
 # Data Dwellers submission checklist
 
-**December 12, 2026 · Pennsylvania · Local review candidate**
+**December 12, 2026 · Pennsylvania · Draft branch for team review**
 
-The tool and presentation files are ready for team review. Publication and submission require separate approval. The [public team repository](https://github.com/chloealimurong/housing-challenge-data-dwellers) still needs the approved release. Only the Team Leader submits through HackHQ. Use the latest **pushed** commit SHA after final verification. The team’s extended deadline is **December 21, 2026 at 11:59 p.m. Eastern**. Aim to settle the release by December 17.
+The tool and presentation files are ready for team review. Approval covers the public draft branch and pull request. Merging, deployment, media hosting and submission require separate decisions. The [public team repository](https://github.com/chloealimurong/housing-challenge-data-dwellers) still needs the approved release. Only the Team Leader submits through HackHQ. Use the latest **pushed** commit SHA after final verification. The team’s extended deadline is **December 21, 2026 at 11:59 p.m. Eastern**. Aim to settle the release by December 17.
 
 ## Eligibility and repository checks
 
@@ -16,8 +16,9 @@ The tool and presentation files are ready for team review. Publication and submi
 | Open | Secret scanning and push protection | Gitleaks found no leaks in the candidate source. An administrator must verify hosted secret scanning and push protection and resolve all open alerts. |
 | Open | Dependabot | The alert setting was disabled at the repository check. Enable alerts, confirm the dependency graph and inspect findings. The update schedule covers npm, uv and Actions. |
 | Open | CodeQL and CI | Advanced Python and JavaScript/TypeScript workflows are prepared. Local CodeQL could not run on this Mac. Rosetta was unavailable and the Docker fallback reported a storage error. Confirm both hosted analyses and full CI. Resolve critical/high findings or document any accepted justification. |
+| Open | Registered team | Confirm that all contributors who developed the submission are registered and eligible, the approved team has one to five members, each participant belongs to one team, and any later roster change has administrator approval. Verify the designated Team Leader can access [HackHQ](https://hackhq.io/events/c5Z5RfPFh7/submit). [Rules §§2–7](https://housingchallenge.turnout.rocks/rules.html) |
 | Open | Contributors and rights | Each contributor should confirm licensing and previous AI/service use, check the assumptions and be able to explain the code. |
-| Open | Public release | Obtain approval before pushing, publishing the tool or hosting any artifact. Check the final public branch, all links and anonymous access. Follow the [repository guide](docs/REPO_SETUP_GUIDE.md). |
+| Open | Public release | Before merging, replace the current Pages source-branch configuration with an approved plan to serve the built site. Obtain release approval before changing the site or hosting any artifact. Check the final public branch, all links and anonymous access. Follow the [repository guide](docs/REPO_SETUP_GUIDE.md). |
 
 ## Deliverables
 
@@ -27,7 +28,7 @@ The tool and presentation files are ready for team review. Publication and submi
 | Done locally | Slide deck | `Data-Dwellers.pdf` has 11 slides of 30 allowed. [Finalist presentation guide](docs/PRESENTATION_GUIDE.md) |
 | File done, public access open | Demo | `Walkthrough.mp4` runs 3 minutes 12 seconds. Captions provide the narration. Check playback while signed out after approved hosting. [Script](docs/DEMO_SCRIPT.md) |
 | Done locally | Model and assumptions | `Model-and-Assumptions.pdf` has 11 pages of 25 allowed. [Source](docs/MODEL_AND_ASSUMPTIONS.md) |
-| Open | Source code | Publish the reviewed candidate to the team repository after approval. Verify the public checkout from a separate machine or runner. |
+| Open | Source code | After review and approval, merge the verified candidate into the submission branch. Verify the public checkout from a separate machine or runner. |
 | Open | GitHub SBOM | Export SPDX JSON from the final public repository under Insights → Dependency graph → Export SBOM. Reconcile licenses and versions against [the local inventory](docs/DEPENDENCIES.md), lockfiles and workflows. |
 | Done locally | Policy comparison | `Policy-Scenario-Comparison.pdf` has 3 pages of 4 allowed. [Source](docs/POLICY_SCENARIO_COMPARISON.md) |
 | Done locally | Provenance and disclosures | [Data sources and limitations](docs/DATA_PROVENANCE.md) and [disclosures](docs/DISCLOSURES.md) cover this build. Historical contributor confirmation remains open. |
@@ -36,4 +37,4 @@ Release files are kept under `output/submission/` outside the tracked source tre
 
 ## Final handoff
 
-After approval, verify public artifacts and the repository settings, export the final SBOM, and rehearse with the public build. Record the public commit and branch. The Team Leader should update HackHQ with that SHA, confirm all files and links, submit and retain the receipt. Repeat the SHA check after any subsequent push before the deadline.
+After approval, verify public artifacts and the repository settings, export the final SBOM, and rehearse with the public build. Record the public commit and branch. The Team Leader should confirm their name and email, project name, Pennsylvania as the state, public repository URL, final pushed SHA and signed-out slide PDF and video URLs in HackHQ. Confirm all files and links, submit and retain the receipt. Repeat the SHA check after any subsequent push before the deadline.

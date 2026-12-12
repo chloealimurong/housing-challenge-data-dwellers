@@ -10,7 +10,7 @@ Follow the recorded path in the offline explorer, starting with default inputs. 
 | 4 | Open the comparison guide. | The dots mark estimates. Each band varies one input while holding the others fixed. Policy ranges hold the baseline still. |
 | 5 | Open the county table. | Philadelphia contributes 8,138 of the 10,593 modeled transit gains. That makes one county responsible for about 77% of the result. |
 | 6 | Select Philadelphia County. | Explore 408 tracts while keeping Pennsylvania’s total in view. Hatching flags missing inputs. Local estimates cannot identify buildable parcels. |
-| 7 | Inspect the transit calculation and expand the first sensitivity bar. | The model starts with 583 rail station locations. It assumes 1% of nearby housing lots redevelop over five years, adding two homes per lot. |
+| 7 | Return to all 67 counties. Inspect the transit calculation and expand the first sensitivity bar. | The model starts with 583 rail station locations. It assumes 1% of nearby housing lots redevelop over five years, adding two homes per lot. |
 | 8 | Move the transit radius to a quarter mile. | Cut the radius from half a mile to a quarter mile. Transit falls to 4,300 additional homes and still ranks first. |
 | 9 | Halve additional redevelopment to 0.5%. | Now lower redevelopment to half a percent as well. Combining the two changes takes the transit estimate down to 2,150 homes. |
 | 10 | Select fee reduction. | The fee cut moves into first place at 2,532 homes. The fee calculation stayed the same. The transit assumptions changed. |

@@ -405,8 +405,17 @@ function App({ data }: { data: PA }) {
                   </select>
                 )}
                 <span>
-                  Statewide {names[s]} <b>{signed(stateResult?.net)}</b> ({n(stateResult?.low)} to{' '}
-                  {n(stateResult?.high)})
+                  <span>
+                    Statewide {names[s]} · <b>{signed(stateResult?.net)} net</b> ({n(stateResult?.low)} to{' '}
+                    {n(stateResult?.high)})
+                  </span>
+                  {s !== 'baseline' && stateResult && (
+                    <span>
+                      · <b>{signed(stateResult.delta)} above baseline</b> ({n(stateResult.deltaLow)} to{' '}
+                      {n(stateResult.deltaHigh)})
+                      {stateResult.covered < stateResult.total ? ' in covered counties' : ''}
+                    </span>
+                  )}
                 </span>
               </div>
             )}
@@ -452,6 +461,19 @@ function App({ data }: { data: PA }) {
                 title={mapLocal ? county!.name : 'Pennsylvania'}
               />
             </div>
+            {mapLocal && (
+              <details className="panel mt-4 px-5 py-3 text-sm">
+                <summary className="font-semibold">
+                  Why don’t tract estimates add up to the county total?
+                </summary>
+                <p>
+                  The county model uses the whole county. Each tract runs separately using local counts. A
+                  station across a tract boundary can be close to a home and still fall outside the tract’s
+                  calculation. We withhold estimates where key inputs are missing. Use counties for statewide
+                  totals and tracts to explore local conditions.
+                </p>
+              </details>
+            )}
             <Detail
               update={update}
               p={p}

@@ -55,7 +55,7 @@ export function reportCSV(a: Report) {
     ],
     [
       'Geography',
-      'Tracts and subdivisions are separate local estimates. County cost proxies apply. Subdivisions inherit county transit coverage.',
+      'Tracts and subdivisions are modeled independently. Do not sum them to reproduce county results. County cost proxies apply. Subdivisions inherit county transit coverage.',
     ],
     [],
     ['Input', 'Value', 'Unit', 'Low', 'High', 'Status', 'Explanation', 'Source'],

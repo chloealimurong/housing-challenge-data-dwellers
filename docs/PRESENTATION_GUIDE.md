@@ -54,6 +54,10 @@ Use the 11-slide **Data-Dwellers.pdf** and the Pennsylvania explorer. Allow 15 m
 
 ## Five minutes of questions
 
+**What single number should a planner verify first?** At a quarter-mile radius, about six additional redevelopments per thousand nearby lots over five years would put transit just ahead of the fee cut. With the other inputs fixed, the crossover is 2,532.18 divided by 4,299.66 times 1%, or about 0.589%. This is a decision threshold derived from the model. The actual local redevelopment rate is unknown.
+
+**Why don’t the Philadelphia tracts reproduce the county gain?** We apply the proximity formula once to the whole county. Individual tract runs use different densities and omit stations across tract boundaries. Some tracts also lack inputs. The tract map is useful for exploration. Sum the county estimates for a statewide result.
+
 **Why these three reforms?** They let users compare land capacity, rental project feasibility and homeowner financing. The available sources measure different parts of each decision. We do not have parcel-level zoning or comparable local parking requirements.
 
 **How can 54 counties support a statewide comparison?** All 67 contribute to the baseline. The 54 with reported transit stops contain 96% of homes. Eight have qualifying stations, 46 have other stops and 13 have no observed records. We leave the last group’s transit effects unknown.
