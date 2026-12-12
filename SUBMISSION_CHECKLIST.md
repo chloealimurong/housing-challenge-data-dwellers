@@ -1,29 +1,39 @@
-# Submission Checklist
+# Data Dwellers submission checklist
 
-This checklist is advisory and is not a guarantee that a submission will be deemed complete. Refer to the [Official Rules](https://housingchallenge.turnout.rocks/rules) for all submission requirements.
+**December 12, 2026 · Pennsylvania · Local review candidate**
 
-## Eligibility gates
+The tool and presentation files are ready for team review. Publication and submission require separate approval. The [public team repository](https://github.com/chloealimurong/housing-challenge-data-dwellers) still needs the approved release. Only the Team Leader submits through HackHQ. Use the latest **pushed** commit SHA after final verification. The team’s extended deadline is **December 21, 2026 at 11:59 p.m. Eastern**. Aim to settle the release by December 17.
 
-- [ ] Reproducible setup from documented commands
-- [ ] Automated tests covering core logic, with a documented run command
-- [ ] No committed secrets; secret scanning enabled, zero unresolved alerts
-- [ ] Dependabot alerts and CodeQL enabled; no unaddressed critical/high findings
-- [ ] Approved OSI-compliant license (Apache-2.0 default; MIT/BSD-2/BSD-3 allowed)
+## Eligibility and repository checks
 
-See docs/REPO_SETUP_GUIDE.md for turning on the repository security settings.
+| Status | Check | Evidence or action before submission |
+| --- | --- | --- |
+| Done locally | Reproducible setup | Separate checkout, locked installation, original source downloads and full rebuild succeeded. The county snapshot and all 134 local tables and map files matched byte for byte. [Commands](README.md) |
+| Done locally | Automated tests | `make test` after `make data` passed 38 Python tests, 14 TypeScript tests and 8 Chromium tests. The portable browser test disables networking. Hosted CI still needs to pass on the final commit. |
+| Done locally | Scope | Pennsylvania, five-year housing stock change, baseline, one ADU, higher density around major transit and 50% fee reduction. All 67 counties contribute to baseline. Transit effects cover 54 counties. |
+| Done locally | Source acquisition | The scripts rebuild all required inputs. No raw source dumps or large analytical outputs in the candidate tree. Historical files remain in earlier repository history. [Provenance](docs/DATA_PROVENANCE.md) |
+| Done locally | License, inventory and local checks | Apache-2.0, LICENSE and NOTICE are included. `make check` verified the inventory and npm reported zero known vulnerabilities. Review the bundled development-tool notices in [disclosures](docs/DISCLOSURES.md) against the final SBOM. |
+| Open | Secret scanning and push protection | Gitleaks found no leaks in the candidate source. An administrator must verify hosted secret scanning and push protection and resolve all open alerts. |
+| Open | Dependabot | The alert setting was disabled at the repository check. Enable alerts, confirm the dependency graph and inspect findings. The update schedule covers npm, uv and Actions. |
+| Open | CodeQL and CI | Advanced Python and JavaScript/TypeScript workflows are prepared. Local CodeQL could not run on this Mac. Rosetta was unavailable and the Docker fallback reported a storage error. Confirm both hosted analyses and full CI. Resolve critical/high findings or document any accepted justification. |
+| Open | Contributors and rights | Each contributor should confirm licensing and previous AI/service use, check the assumptions and be able to explain the code. |
+| Open | Public release | Obtain approval before pushing, publishing the tool or hosting any artifact. Check the final public branch, all links and anonymous access. Follow the [repository guide](docs/REPO_SETUP_GUIDE.md). |
 
 ## Deliverables
 
-- [ ] Interactive tool (functional)
-- [ ] Slide deck (≤ 30 slides, PDF)
-- [ ] Demo video (5 minutes, viewable without an account)
-- [ ] Model & Assumptions Overview (≤ 25 pages)
-- [ ] Source code (public GitHub repo)
-- [ ] Software Bill of Materials (SBOM)
-- [ ] Policy scenario comparison (≤ 4 pages)
+| Status | Item | Location or remaining action |
+| --- | --- | --- |
+| Done locally | Working explorer | `Pennsylvania-Explorer.html` opens offline. `dist/` is the static site. Verify the approved public URL on desktop and mobile. |
+| Done locally | Slide deck | `Data-Dwellers.pdf` has 11 slides of 30 allowed. [Finalist presentation guide](docs/PRESENTATION_GUIDE.md) |
+| File done, public access open | Demo | `Walkthrough.mp4` runs 3 minutes 12 seconds. Captions provide the narration. Check playback while signed out after approved hosting. [Script](docs/DEMO_SCRIPT.md) |
+| Done locally | Model and assumptions | `Model-and-Assumptions.pdf` has 11 pages of 25 allowed. [Source](docs/MODEL_AND_ASSUMPTIONS.md) |
+| Open | Source code | Publish the reviewed candidate to the team repository after approval. Verify the public checkout from a separate machine or runner. |
+| Open | GitHub SBOM | Export SPDX JSON from the final public repository under Insights → Dependency graph → Export SBOM. Reconcile licenses and versions against [the local inventory](docs/DEPENDENCIES.md), lockfiles and workflows. |
+| Done locally | Policy comparison | `Policy-Scenario-Comparison.pdf` has 3 pages of 4 allowed. [Source](docs/POLICY_SCENARIO_COMPARISON.md) |
+| Done locally | Provenance and disclosures | [Data sources and limitations](docs/DATA_PROVENANCE.md) and [disclosures](docs/DISCLOSURES.md) cover this build. Historical contributor confirmation remains open. |
 
-## Scope and disclosures
+Release files are kept under `output/submission/` outside the tracked source tree. The optional live Census flow was exercised with simulated responses and failures. A real-key session remains unverified. The Pennsylvania comparison, maps, reports and recorded demonstration need no key.
 
-- [ ] Baseline + at least three benchmark scenarios modeled at the state level
-- [ ] Data provenance documented
-- [ ] AI tools, models, APIs, and dependencies disclosed
+## Final handoff
+
+After approval, verify public artifacts and the repository settings, export the final SBOM, and rehearse with the public build. Record the public commit and branch. The Team Leader should update HackHQ with that SHA, confirm all files and links, submit and retain the receipt. Repeat the SHA check after any subsequent push before the deadline.
