@@ -1,11 +1,7 @@
-# Security Policy
+# Security policy
 
-## Reporting a vulnerability
+Use the repository's private vulnerability reporting option when available, or contact a project maintainer privately. Avoid including credentials or personal data. Include the affected version, the behavior and a minimal way to reproduce the issue.
 
-If you discover a security issue in this project, please report it privately rather than opening a public issue. Use GitHub's **Private vulnerability reporting** (the "Report a vulnerability" button under the repository's Security tab), which the team has enabled per the challenge setup guide.
+The Pennsylvania benchmark runs without credentials. Optional live Census requests use a key supplied in the browser. Keep real keys out of source files, examples, reports, recordings, traces and logs. If a real credential is exposed, revoke or rotate it immediately.
 
-Please include enough detail to reproduce the issue. We will acknowledge the report and respond as the challenge timeline allows.
-
-## Handling of secrets
-
-This repository has secret scanning and push protection enabled. If a credential is ever committed, it must be rotated (invalidated) immediately — removing it from history alone is not sufficient once it has been pushed.
+Repository maintainers should verify secret scanning, push protection, dependency alerts and CodeQL for the release commit. [Repository setup](docs/REPO_SETUP_GUIDE.md) and the [release checklist](SUBMISSION_CHECKLIST.md) track those checks.

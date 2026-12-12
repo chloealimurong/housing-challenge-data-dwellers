@@ -1,57 +1,55 @@
-<!--
-==============================================================================
-HOW TO USE THIS TEMPLATE (delete this comment block once you've read it)
+# Data Dwellers · Pennsylvania Housing Policy Explorer
 
-1. Click "Use this template" on GitHub to create your own PUBLIC repository.
-2. Read docs/REPO_SETUP_GUIDE.md and turn on the repository security settings (secret scanning, push protection, code scanning). These are settings, not files, so the template cannot enable them for you.
-3. Replace every [bracketed placeholder] below with your project's details.
-4. Fill in the "Command contract" so anyone can set up, run, and test your tool with the exact commands you list.
-5. Work through SUBMISSION_CHECKLIST.md before you submit.
+**Which reform could add the most homes over five years, and what would change that answer?** State and local policy staff can compare three reforms with a continuation of current rules, change the assumptions and inspect the result county by county. The outcome is the net change in housing units, including construction and losses.
 
-This template is language-agnostic. Use Python, JavaScript, Go, R, or anything else. The files here are configuration and documentation only; nothing forces a particular language or framework on you.
-==============================================================================
--->
+![Pennsylvania comparison and map of estimated additional ADUs](docs/explorer.png)
 
-# [Project name]
+## Try the comparison
 
-[One or two sentences: what your tool does and who it is for. Example: "A state-level simulator that estimates how many additional homes a set of pro-housing reforms could unlock in [state], with a county-level breakdown."]
+Choose **Above baseline** to compare the additional homes for each reform. Open a row to see the calculation, its main drivers and its limits. Each band changes one assumption at a time. The reforms hold the baseline fixed. These ranges describe sensitivity and have no probability attached.
 
-## What this tool does
+| Five-year scenario | Net change | Additional homes | Range for the additional homes |
+| --- | ---: | ---: | ---: |
+| Current rules | +47,838 | Reference | Baseline net range 18,939–76,736 |
+| One accessory dwelling unit (ADU) | +49,628 | +1,790 | 378–9,588 |
+| Higher density near major transit | +58,430 | +10,593 | 4,300–21,185 |
+| Reduce development fees by 50% | +50,370 | +2,532 | 973–4,088 |
 
-[Short description of the tool, the state(s) it covers, and the benchmark policy scenarios it addresses. List which of the five benchmark scenarios you implemented (at least three are required).]
+The baseline includes all 67 counties. Transit gains cover the 54 counties with records. Philadelphia accounts for about 77% of that gain. Thirteen counties lack transit records and have unknown effects. The statewide sums use unrounded values. The reforms may affect the same sites, so adding their gains together risks double counting.
 
-## Command contract
+1. Choose transit density and **Adjust assumptions**. Move the station radius to 0.25 mile and the redevelopment rate to 0.5%. Together they lower transit additions to 2,150, leaving the fee cut first.
+2. Increase ADU uptake to 3% while keeping those settings. ADUs move ahead at 2,685. Reset to restore the benchmark.
+3. Examine Philadelphia’s concentration using the table. Select the fee cut in Carbon and Cameron counties to see two different substitutes for local multifamily costs.
+4. Open **Baseline check** to compare the historical projection with observed growth and a no-growth alternative. Rural errors warrant particular caution. **Export report** saves settings, results, sources and ranges as CSV. The map view also exports SVG and PNG.
 
-Fill in the exact commands a stranger would run. These three commands are what reviewers use to reproduce your tool, so they must work from a clean checkout. Use whatever tooling you like (Make, npm scripts, a justfile, shell scripts, or plain commands) — only the documented commands matter.
+The [policy brief](docs/POLICY_SCENARIO_COMPARISON.md) explains what to investigate before making a decision. This is a screening exercise. It cannot establish causation, construction commitments, affordability or buildable parcels.
 
-| Step  | Command                     | Notes |
-| ----- | --------------------------- | ----- |
-| Setup | `[e.g., pip install -r requirements.txt]` | Installs dependencies |
-| Run   | `[e.g., python app.py]`     | Starts the tool |
-| Test  | `[e.g., pytest]`            | Runs the automated tests |
+## Run from a clean checkout
 
-If there any assumptions on the environment required to run these commands, list them explicitly. Submissions with complicated build processes should provide a Dockerfile as a convenience.
+Use a POSIX shell with Make, Node.js 22.12 or newer, npm, Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). The local rehearsal used Node 22.22, npm 10, Python 3.12 and uv 0.5.24. Initial setup requires internet access. No account, API key, external tile server or Java installation is required for the Pennsylvania benchmark.
 
-If your tool needs environment variables, copy `.env.example` to `.env` and fill in the values before running.
+| Task | Command | What happens |
+| --- | --- | --- |
+| Setup | `make setup` | Install locked Python and JS packages and Playwright Chromium. On minimal Linux hosts, also install Chromium system libraries with `npx playwright install-deps chromium`. |
+| Run | `make run` | Open the local address printed by Vite, normally [127.0.0.1:5173](http://127.0.0.1:5173/). The checked-in county snapshot works immediately. |
+| Rebuild all data | `make data` | Download and validate the public inputs, then generate all 3,446 tracts and 2,573 county subdivisions. Allow roughly 0.7 GB of downloads. Files are cached. |
+| Test | `make test` | Run pytest, Vitest, strict TypeScript checks, a production build and Playwright. The three full-detail checks run after `make data`. |
+| Check dependencies | `make check` | Run npm audit and verify license metadata against the locked inventory. |
+| Build static site | `make build` | Serve the contents of `dist/` with a static HTTP server. Run `make data` first to include local detail. |
+| Build one offline file | `make portable` | After `make data`, open `output/submission/Pennsylvania-Explorer.html` directly in a modern browser with gzip decompression support. |
 
-## Data
+For the full rehearsal use `make setup data test check`. To launch all levels on a new computer use `make setup data run`. Keep port 4198 available for the browser tests. CI runs the full data and test path and checks the rebuilt inputs against the saved snapshot. The [CodeQL workflow](.github/workflows/codeql.yml) analyzes Python and JavaScript/TypeScript separately. Repository security settings and the final GitHub SBOM require independent verification.
 
-[How to obtain the data your tool uses. Do not commit raw or large data — see data/README.md. Point to the datasets and describe any download or preparation steps. Full provenance goes in docs/DATA_PROVENANCE.md.]
+## Data, methods and reproducibility
 
-## Documentation
+- [Data provenance](docs/DATA_PROVENANCE.md) covers the ACS 2019–23 and 2014–18 surveys, 2020 Census rural shares, 2021–25 permits, the transit snapshot, geographic sources and reuse terms. Generalized shapes are for display. The county model uses Census land area. Blank or suppressed values remain unavailable.
+- [Data instructions](data/README.md) explain the acquisition stages. To substitute a permit series, edit the adapter in `dwellers/fetch.py`, preserve five-digit county identifiers and valuation and unit fields, document the terms and vintage, and update verified hashes. Then rerun `make data test` and explain changed results. Keep raw inputs, local tables and generated artifacts out of Git.
+- [Model and assumptions](docs/MODEL_AND_ASSUMPTIONS.md) describes equations and proxy choices. Change parameter values and bounds in [assumptions.json](assumptions.json). [Python](dwellers/model.py) produces the reference. [TypeScript](src/model.ts) recalculates in the browser. Tests check agreement on Pennsylvania, individual counties and changed settings. Review differences before refreshing the controlled fixtures with `PYTHONPATH=. uv run --frozen python tests/fixtures/generate.py`.
+- [Regression notes](docs/REGRESSION.md) compare the new model with the team's December 9 prototype. The original decision workbooks, presentation and R cost reader are historical design material. The build runs entirely from the current code and documented public inputs.
+- **Live Census** is optional. It requests 2019–23 ACS data directly from Census with a key supplied in the browser. The key stays in memory while the dialog is open. Only Pennsylvania has the full benchmark. Elsewhere the live view limits estimates to the supported baseline and ADU calculations. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
-- [Model & Assumptions Overview](docs/MODEL_AND_ASSUMPTIONS.md) — how the tool works and what it assumes
-- [Policy Scenario Comparison](docs/POLICY_SCENARIO_COMPARISON.md) — scenario ranking and drivers
-- [Data Provenance](docs/DATA_PROVENANCE.md) — sources, licenses, and cleaning steps
-- [Disclosures](docs/DISCLOSURES.md) — AI tools, pretrained models, and external services
-- [Presentation Guide](docs/PRESENTATION_GUIDE.md) — slide deck and demo video guidance
+## Review and reuse
 
-## License
+The Data Dwellers team adapted [The Turnout starter](https://github.com/theturnout/housing-challenge-starter-template) and [the team prototype](https://github.com/chloealimurong/housing-challenge-data-dwellers/tree/033019189d5db91c072a2f479b1a6229ef0a13f6). We use [Apache-2.0](LICENSE) for permissive reuse and its express patent grant. Preserve [NOTICE](NOTICE) with distributed builds. Third-party code and source data retain their own terms.
 
-This project is licensed under the **Apache License 2.0** (see [LICENSE](LICENSE)), the challenge's recommended default because its express patent grant is the safest choice for tools that may later be adopted or integrated downstream.
-
-The challenge also permits **MIT**, **BSD 3-Clause**, and **BSD 2-Clause**. If you choose one of these instead, replace the LICENSE file with the full text of your chosen license and update this section. Copyleft licenses (GPL, AGPL, LGPL, MPL, EUPL) and public-domain dedications (CC0, the Unlicense) are **not** permitted for submission code. Your dependencies must also be permissively licensed — see docs/DISCLOSURES.md.
-
-## Team
-
-[List team members. All contributors must agree to the license and the challenge's [Official Rules](https://housingchallenge.turnout.rocks/rules.html).]
+OpenAI Codex and parallel agents assisted with the review, data processing, model implementation, interface, verification and materials. The model evaluates explicit formulas without an AI service. See [disclosures](docs/DISCLOSURES.md), [dependency inventory](docs/DEPENDENCIES.md), [demo script](docs/DEMO_SCRIPT.md), [finalist guide](docs/PRESENTATION_GUIDE.md) and [submission checklist](SUBMISSION_CHECKLIST.md).
