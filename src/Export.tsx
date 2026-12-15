@@ -42,7 +42,7 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }
 const cell = (x: unknown) =>
-  x == null ? '' : typeof x === 'number' ? String(+x.toFixed(8)) : '"' + String(x).replaceAll('"', '""') + '"'
+  x == null || (typeof x === 'number' && !Number.isFinite(x)) ? '' : typeof x === 'number' ? String(+x.toFixed(8)) : '"' + String(x).replaceAll('"', '""') + '"'
 export function reportCSV(a: Report) {
   const lines: unknown[][] = [
     ['Data Dwellers', a.data.name ?? 'Pennsylvania', a.data.live ? 'Live Census request' : 'Saved benchmark', '5-year housing stock change', dateISO()],

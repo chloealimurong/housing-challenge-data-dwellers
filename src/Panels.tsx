@@ -521,7 +521,8 @@ export function Validation({ rows, p, select }: { rows: Area[]; p: Params; selec
   const values = rows
     .flatMap((r) => {
       const v = backtest(r, p)
-      return v ? [{ r, ...v, kind: r.ruralShare >= 0.5 ? 'Rural' : 'Urban' }] : []
+      // Areas without a 2020 county match (Connecticut planning regions) have no rural share.
+      return v && Number.isFinite(r.ruralShare) ? [{ r, ...v, kind: r.ruralShare >= 0.5 ? 'Rural' : 'Urban' }] : []
     })
     .sort((a, b) => Math.abs(b.error) - Math.abs(a.error))
   return (
