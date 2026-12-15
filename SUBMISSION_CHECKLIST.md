@@ -35,7 +35,7 @@ The tool and presentation files are ready for team review. The county rankings a
 
 The optional [county rankings](docs/COUNTY_RANKINGS.md) include a supplemental four-page brief and a reproducible comparison table. The original policy comparison remains a separate deliverable.
 
-Release files are kept under `output/submission/` outside the tracked source tree. The optional live Census flow was exercised with simulated responses and failures. A real-key session remains unverified. The Pennsylvania comparison, maps, reports and recorded demonstration need no key.
+Release files are kept under `output/submission/` outside the tracked source tree. The any-state flow was exercised with simulated Census, TIGERweb and transit responses, including a Pennsylvania round trip and a browser test for Delaware. A real-key session remains unverified. The Pennsylvania comparison, maps, reports and recorded demonstration need no key.
 
 ## Final handoff
 

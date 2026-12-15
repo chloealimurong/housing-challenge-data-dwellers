@@ -10,6 +10,10 @@ We measure **net change in the number of housing units**. Permits record permiss
 
 Our starting stock is the [2019–23 American Community Survey (ACS)](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/). It describes a [five-year period](https://www.census.gov/help/topics/faq.what-do-the-acs-5-year-estimates-represent.html). The projection is a hypothetical five-year continuation under specified conditions. It does not claim a current 2026 housing count or a calendar-year forecast.
 
+### Other states
+
+The same model runs for any state with a user's Census key. The inputs and formulas match Pennsylvania's. Three things differ. Census inputs are requested live, so results can change when Census revises a release. A county without a rail record counts as zero stations instead of unknown. A county with suppressed Census inputs drops out of that reform's total, and the result reports how many counties it covers. The baseline always includes every county. See the [README](../README.md#any-state-with-your-own-census-key) for sources and edge cases.
+
 ## How to read a result
 
 Pennsylvania starts with 5,779,663 homes in the ACS. The baseline projects about 105,634 additions and 57,797 losses. Subtracting before rounding gives **47,838 net new homes**. A policy’s additional homes are the difference from that same baseline.
