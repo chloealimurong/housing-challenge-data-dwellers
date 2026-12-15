@@ -25,6 +25,7 @@ const neighbors: [string, number, number][] = [
   ['WEST VIRGINIA', -79.75, 39.56],
 ]
 type Props = {
+  compare?: boolean
   methods: () => void
   rows: Area[]
   geo: FeatureCollection | null
@@ -41,6 +42,7 @@ type Props = {
 }
 
 export function ImpactMap({
+  compare = false,
   methods,
   rows,
   geo,
@@ -73,15 +75,24 @@ export function ImpactMap({
     .filter((x): x is number => x !== null && Number.isFinite(x))
     .sort((a, b) => a - b)
   const hasNeg = sorted.some((x) => x < 0)
-  const colors = hasNeg ? ['#a74524', '#dc9067', '#f4d1a1', '#9bdbc6', '#3ca692', '#0b635f'] : palette
+  const colors =
+    compare && layer === 'rate'
+      ? ['#dce8f5', '#bbd7ed', '#8fbde1', '#5796d1', '#2568aa', '#103e70']
+      : hasNeg
+        ? ['#a74524', '#dc9067', '#f4d1a1', '#9bdbc6', '#3ca692', '#0b635f']
+        : palette
   const pos = sorted.filter((x) => x > 0),
     neg = sorted.filter((x) => x < 0)
   const q = (list: number[], i: number) => list[Math.floor(i * list.length)] ?? 0
-  const cuts = hasNeg
-    ? [q(neg, 0.33), q(neg, 0.67), 0, q(pos, 0.33), q(pos, 0.67)]
-    : sorted.length - pos.length > sorted.length / 6
-      ? [Number.MIN_VALUE, ...[0.2, 0.4, 0.6, 0.8].map((v) => q(pos, v))]
-      : [1, 2, 3, 4, 5].map((v) => q(sorted, v / 6))
+  // Compare rates against the same thresholds in each policy. Retain a separate zero class.
+  const cuts =
+    compare && layer === 'rate'
+      ? [Number.MIN_VALUE, 0.1, 0.25, 0.5, 1]
+      : hasNeg
+        ? [q(neg, 0.33), q(neg, 0.67), 0, q(pos, 0.33), q(pos, 0.67)]
+        : sorted.length - pos.length > sorted.length / 6
+          ? [Number.MIN_VALUE, ...[0.2, 0.4, 0.6, 0.8].map((v) => q(pos, v))]
+          : [1, 2, 3, 4, 5].map((v) => q(sorted, v / 6))
   const fill = (x: number | null | undefined) =>
     x == null ? 'url(#no-data)' : x === 0 && !hasNeg ? colors[0] : colors[cuts.filter((c) => x >= c).length]
   const shape = useMemo(() => {
@@ -139,24 +150,34 @@ export function ImpactMap({
       <div className="map-head">
         <h2>{tracts ? 'Tract impact' : 'County impact'}</h2>
         <div className="flex items-center gap-2">
-          <label className="layer-select" title={layerNames[layer]}>
-            <Layers size={15} />
-            <select
-              className={layer !== 'homes' ? 'wide' : ''}
-              aria-label="Map layer"
-              value={layer}
-              onChange={(e) => setLayer(e.target.value as Layer)}
-            >
-              {(Object.entries(layerNames) as [Layer, string][])
-                .filter(([key]) => !tracts || !['cost', 'error'].includes(key))
-                .map(([k, v]) => (
-                  <option value={k} key={k}>
-                    {v}
-                  </option>
-                ))}
-            </select>
-            <ChevronDown size={14} />
-          </label>
+          {compare ? (
+            <div className="rank-switch">
+              {(['homes', 'rate'] as const).map((key) => (
+                <button key={key} aria-pressed={layer === key} onClick={() => setLayer(key)}>
+                  {key === 'rate' ? 'Per 1,000' : 'Total'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <label className="layer-select" title={layerNames[layer]}>
+              <Layers size={15} />
+              <select
+                className={layer !== 'homes' ? 'wide' : ''}
+                aria-label="Map layer"
+                value={layer}
+                onChange={(e) => setLayer(e.target.value as Layer)}
+              >
+                {(Object.entries(layerNames) as [Layer, string][])
+                  .filter(([key]) => !tracts || !['cost', 'error'].includes(key))
+                  .map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+              <ChevronDown size={14} />
+            </label>
+          )}
           <div className="switcher">
             {[false, true].map((t) => (
               <button
@@ -353,10 +374,14 @@ export function ImpactMap({
           {values.length !== sorted.length && (
             <>
               <i /> {values.length - sorted.length} unavailable
-              <br />
+              <br />{' '}
             </>
           )}
-          {tracts ? 'Select a tract for details' : 'Select a county to explore'}
+          {compare
+            ? 'Select a county to compare'
+            : tracts
+              ? 'Select a tract for details'
+              : 'Select a county to explore'}
         </small>
       </div>
     </section>
