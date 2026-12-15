@@ -31,9 +31,7 @@ The tables below use the values, tested settings and explanations in [assumption
 
 ### Current rules
 
-| Input | Setting | Test limits | Why this choice |
-| --- | --- | --- | --- |
-| [Annual housing loss](https://www2.census.gov/programs-surveys/popest/technical-documentation/methodology/2020-2025/2025-hu-meth.pdf) | 0.2% | 0.1% to 0.3% | TBD: Loss rate is an assumption right now, need to change based on data. To recalculate based on AHS. From the AHS, we identify “lost” units as those that completed the first survey but did not complete the
+TBD: Loss rate is an assumption right now, need to change based on data. To recalculate based on AHS. From the AHS, we identify “lost” units as those that completed the first survey but did not complete the
 following survey because they had been “demolished.” Because of the complexity introduced by the
 nature and weighting process of the AHS national and metro samples beginning in 2015, we now utilize
 four-year periods so that the number of units identified as “lost” match up to the denominators in our
