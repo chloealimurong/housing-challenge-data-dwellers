@@ -784,30 +784,9 @@ For example, consider a geography where:
 | Sufficient home equity | 50% |
 | Sufficient household income | 40% |
 
-There are several possible ways these two groups could overlap.
 
-| Overlap assumption | Share passing both screens | Interpretation |
-|---|---:|---|
-| Minimum possible overlap | 0% | The two eligible groups do not overlap |
-| Statistical independence | 20% | Equity and income eligibility are independent |
-| Maximum possible overlap | 40% | Everyone passing the income screen also passes the equity screen |
-
-More generally, the proportion passing both financial eligibility 
-screens is bounded by:
-
-$$
-\max(0,p_{\text{equity}}+p_{\text{income}}-1)
-\leq p_{\text{joint}}
-\leq \min(p_{\text{equity}},p_{\text{income}})
-$$
-
-The original workbook proposed using the minimum of the two 
-eligibility shares. However, this represents the maximum possible 
-overlap between the two groups, rather than an estimate of their 
-actual overlap.
-
-We instead multiply the two proportions as an approximation based 
-on statistical independence:
+We multiply the two proportions as an approximation based 
+on statistical independence, with the assumption that it is possible to be "house equity rich" and "income poor" and vice versa. In reality there is likely some correlation between income levels and house equity value. 
 
 $$
 p_{\text{joint}} =
