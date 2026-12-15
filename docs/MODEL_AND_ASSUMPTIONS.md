@@ -63,7 +63,7 @@ American Community Survey, 2019–2023. B25032 identifies owner-occupied single-
 | [Attached lots with space](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 10% | 5% to 20% | Allow less room on attached lots. Half and double the team’s value test this uncertain physical screen. |
 | [Additional ADU uptake](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 2% | 1% to 4% | Extra builds over five years among screened owners, beyond those already in the baseline. The team tests half and double. Local take-up is unknown. |
 
-### 1. Baseline Model Methodology
+### Baseline Model Methodology
 
 We estimate baseline housing growth over the next five years by 
 assuming that recent construction activity continues at the same 
@@ -241,7 +241,7 @@ data, construction completion rates, manufactured housing shipment
 data and geographically differentiated housing loss estimates.
 
 **Calculations for ADU Build**
-### 2.1.2 ADU Scenario Calculations
+### ADU Scenario Calculations
 
 Our methodology estimates the number of additional ADUs that could be 
 constructed over five years by screening existing single-family homes 
@@ -566,7 +566,7 @@ The estimate represents potential equity-based borrowing capacity,
 rather than the proportion of homeowners who would necessarily 
 receive loan approval.
 
-#### Step 4: Estimate household income eligibility
+#### Step 4. Estimate household income eligibility
 
 In addition to having sufficient home equity, homeowners must have 
 enough income to support the monthly payments associated with an 
@@ -915,7 +915,7 @@ aggregating the results to the state level. This allows us to
 account for geographic differences in housing types, property 
 values, mortgage prevalence and household incomes.
 
-### 2.1.3 Limitations
+### Limitations
 
 #### Physical suitability and legal eligibility
 
