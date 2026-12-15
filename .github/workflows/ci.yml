@@ -44,7 +44,7 @@ jobs:
         run: make data
       - name: Compare rebuilt inputs before testing the model with numeric tolerances
         run: |
-          git diff --exit-code -- public/pa-counties.json public/pa-context.json
+          git diff --exit-code -- public/pa-counties.json public/pa-context.json public/national-costs.json
           git show HEAD:public/pa.json | jq -S 'del(.reference)' > "$RUNNER_TEMP/pinned.json"
           jq -S 'del(.reference)' public/pa.json > "$RUNNER_TEMP/rebuilt.json"
           diff -q "$RUNNER_TEMP/pinned.json" "$RUNNER_TEMP/rebuilt.json"

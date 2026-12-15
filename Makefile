@@ -7,6 +7,7 @@ setup:
 
 data:
 	uv run --frozen python -m dwellers.fetch
+	uv run --frozen python -m dwellers.national
 	uv run --frozen python -m dwellers.geo
 	uv run --frozen python -m dwellers.assemble
 	$(MAKE) local-data
