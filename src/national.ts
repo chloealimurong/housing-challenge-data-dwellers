@@ -115,7 +115,9 @@ async function arcgis(layer: string, query: Record<string, string>, signal: Abor
     if (body.error || !Array.isArray(body.features)) throw Error('Map service unavailable. Retry later.')
     features.push(...body.features)
     offset += body.features.length
-    const more = body.exceededTransferLimit || body.properties?.exceededTransferLimit
+    // Keep paging when the service says it stopped early, or when a full page
+    // arrived, since some GeoJSON responses omit the flag.
+    const more = body.exceededTransferLimit || body.properties?.exceededTransferLimit || body.features.length === page
     if (!more || !body.features.length) return features
   }
   throw Error('Map service returned too many records.')
