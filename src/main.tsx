@@ -495,7 +495,7 @@ function App({
               </p>
             ))}
             {!data.live && !county && (
-              <div className="notice start">
+              <div className="invite">
                 <span>
                   Showing Pennsylvania, the saved example that needs no key. Enter a free Census API key to run
                   every scenario, map, ranking and PDF brief for your own state.

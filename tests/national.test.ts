@@ -135,7 +135,8 @@ test('a live Pennsylvania request reproduces the saved benchmark', async () => {
   expect(data.reference.tod!.delta).toBeGreaterThan(0)
   // Only Census requests carry the key. TIGERweb and the transit map need none.
   for (const url of calls) {
-    if (url.includes('api.census.gov')) expect(new URL(url).searchParams.get('key')).toBe(key)
+    const host = url.startsWith('http') ? new URL(url).hostname : ''
+    if (host === 'api.census.gov') expect(new URL(url).searchParams.get('key')).toBe(key)
     else expect(url).not.toContain(encodeURIComponent(key).slice(0, 8))
   }
   const acsCall = new URL(calls.find((u) => u.startsWith(endpoints.acs + '?') && u.includes('county'))!)
