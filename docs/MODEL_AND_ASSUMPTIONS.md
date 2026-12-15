@@ -137,7 +137,7 @@ indefinitely. Housing units may be lost through demolition,
 natural disasters, deterioration, conversion to non-residential 
 uses or the removal of manufactured homes.
 
-We assume that 0.2% of the starting housing stock is lost each year.
+TBD with new AHS method. We assume that 0.2% of the starting housing stock is lost each year.
 
 | Input | Default value | Source |
 |---|---:|---|
