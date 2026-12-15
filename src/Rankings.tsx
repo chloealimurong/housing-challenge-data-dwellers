@@ -17,6 +17,7 @@ import type { Params, Scenario } from './model'
 type Policy = Exclude<Scenario, 'baseline'>
 type Metric = 'homes' | 'rate'
 type Props = {
+  place: string
   rows: Area[]
   results: Results
   p: Params
@@ -79,6 +80,7 @@ export function rentBand(row: Area) {
 }
 
 export function Rankings({
+  place,
   rows,
   results,
   p,
@@ -134,7 +136,7 @@ export function Rankings({
         <div>
           <h1>County rankings</h1>
           <p>
-            Pennsylvania <span>·</span> Five-year additions above baseline
+            {place} <span>·</span> Five-year additions above baseline
           </p>
         </div>
         <div className="rank-controls">
@@ -229,7 +231,7 @@ export function Rankings({
             className="rank-all"
             onClick={() => document.querySelector('#county-list')?.scrollIntoView({ block: 'start' })}
           >
-            See all 67 counties &amp; ranges <ChevronDown size={14} />
+            See all {rows.length} counties &amp; ranges <ChevronDown size={14} />
           </button>
         </section>
         <ImpactMap
@@ -246,7 +248,7 @@ export function Rankings({
           selected={selected}
           county={null}
           tracts={false}
-          title="Pennsylvania"
+          title={place}
         />
       </div>
       {s === 'tod' && (
@@ -329,7 +331,7 @@ export function Rankings({
           {observed && totalRent.length === rows.length && totalCash > 0 ? (
             [
               { label: selected.name, ...observed },
-              { label: 'Pennsylvania', below: totalBelow, cash: totalCash },
+              { label: place, below: totalBelow, cash: totalCash },
             ].map((d) => (
               <div key={d.label} className="rent-row">
                 <span>{d.label}</span>
@@ -356,7 +358,7 @@ export function Rankings({
       </section>
       <section id="county-list" className="panel pad">
         <div className="rank-title">
-          <h2>All 67 counties</h2>
+          <h2>All {rows.length} counties</h2>
           <select
             className="field"
             aria-label="Order counties"

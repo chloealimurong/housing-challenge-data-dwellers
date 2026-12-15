@@ -624,12 +624,20 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
         assumptions, not forecasts.
       </p>
       <section className="panel pad">
-        <h2>Evidence in Pennsylvania</h2>
-        <p>
-          All 67 counties have ACS inputs. The saved snapshot works without an account. Local views use the
-          same ACS vintage, with county cost proxies. Small areas with insufficient inputs are marked
-          unavailable.
-        </p>
+        <h2>Evidence in {data.name ?? 'Pennsylvania'}</h2>
+        {data.live ? (
+          <p>
+            Requested live with your Census key: {rows.length} counties from the 2019–23 ACS, the 2014–18 ACS
+            check and 2020 Census rural shares. Permit costs come from the pinned national table built with
+            the Pennsylvania rule. Pennsylvania remains the saved, tested benchmark.
+          </p>
+        ) : (
+          <p>
+            All 67 counties have ACS inputs. The saved snapshot works without an account. Local views use the
+            same ACS vintage, with county cost proxies. Small areas with insufficient inputs are marked
+            unavailable.
+          </p>
+        )}
         <div className="fact">
           <span>Local multifamily cost estimates</span>
           <b>{rows.filter((r) => r.costSource === 'multifamily').length} counties</b>
@@ -639,8 +647,8 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
           <b>{rows.filter((r) => r.costSource === 'all').length} counties</b>
         </div>
         <div className="fact">
-          <span>State permit estimate instead</span>
-          <b>{rows.filter((r) => r.costSource === 'state').length} county</b>
+          <span>State or national permit estimate instead</span>
+          <b>{rows.filter((r) => r.costSource === 'state' || r.costSource === 'national').length} counties</b>
         </div>
         <p>
           The fallback counties represent{' '}
@@ -649,9 +657,10 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
               sum(rows, (r) => r.bpsUnits),
             1,
           )}{' '}
-          of permitted units. In Carbon County, 17 multifamily units fall below the 20-unit rule. Try the
-          other cost settings to check the effect. Permit values approximate costs and use nominal dollars
-          across years.
+          of permitted units.{' '}
+          {data.live ? '' : 'In Carbon County, 17 multifamily units fall below the 20-unit rule. '}Try the other
+          cost settings to check the effect. Permit values approximate costs and use nominal dollars across
+          years.
         </p>
         <div className="fact">
           <span>Counties with transit records</span>
@@ -667,12 +676,14 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
         </div>
         <p>
           Major stations serve rail, subway or light rail. Count stations once within a feed and group nearby
-          records within 80 m. Bus stops do not qualify. With no feed we withhold the county effect. Existing
-          service may be missing. The statewide transit result adds only measured coverage to the full
-          baseline.
+          records within 80 m. Bus stops do not qualify.{' '}
+          {data.live
+            ? 'Outside Pennsylvania we request rail records only, so a county without a rail record counts as zero stations. Missing feeds understate the effect.'
+            : 'With no feed we withhold the county effect. Existing service may be missing.'}{' '}
+          The statewide transit result adds only measured coverage to the full baseline.
         </p>
         <button className="btn" onClick={live}>
-          Explore live Census data <ArrowUpRight />
+          Choose another state <ArrowUpRight />
         </button>
       </section>
       <section className="panel pad">

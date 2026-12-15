@@ -1,44 +1,35 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { labels, n, scenarios, signed, sourcesURL, money, costNames } from './data'
-import { years } from './model'
-import { liveAreas, liveResults, liveStates, type LiveGroup, type StateChoice } from './liveData'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { sourcesURL } from './data'
+import { liveStates, loadState, type Dataset, type StateChoice } from './national'
 
-export function Live() {
-  const key = useRef('')
+// Choose any state. Pennsylvania opens the saved, benchmarked snapshot with no
+// key. Every other state is requested live with the user's own Census key,
+// which stays in this window's memory and is never stored or logged.
+export function StatePicker({
+  current,
+  keyRef,
+  load,
+  pennsylvania,
+}: {
+  current: string
+  keyRef: { current: string }
+  load: (data: Dataset) => void
+  pennsylvania: () => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const active = useRef<AbortController | null>(null)
   const [states, setStates] = useState<StateChoice[]>([])
-  const [state, setState] = useState('')
-  const [county, setCounty] = useState('')
-  const [place, setPlace] = useState('')
-  const [counties, setCounties] = useState<LiveGroup>()
-  const [places, setPlaces] = useState<LiveGroup>()
+  const [state, setState] = useState(current)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(
-    () => () => {
-      active.current?.abort()
-      key.current = ''
-    },
-    [],
-  )
+  useEffect(() => {
+    // Reopened with a key still in memory: list the states again.
+    if (keyRef.current) connectWith(keyRef.current)
+    return () => active.current?.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  function disconnect() {
-    active.current?.abort()
-    key.current = ''
-    if (input.current) input.current.value = ''
-    setStates([])
-    setCounties(undefined)
-    setPlaces(undefined)
-    setState('')
-    setCounty('')
-    setPlace('')
-    setBusy('')
-    setError('')
-  }
-
-  // Abort on change and check the signal again before installing any response.
   async function run(label: string, action: (signal: AbortSignal) => Promise<void>) {
     active.current?.abort()
     const controller = new AbortController()
@@ -47,80 +38,65 @@ export function Live() {
     setError('')
     try {
       await action(controller.signal)
-    } catch {
+    } catch (e) {
       if (!controller.signal.aborted) {
-        setError(
-          'Census data unavailable. Check your connection or enter a new key. The saved Pennsylvania results remain available.',
-        )
+        const reason = e instanceof Error && e.message && !/https?:/.test(e.message) ? e.message + ' ' : ''
+        setError(reason + 'The current state stays open.')
       }
     } finally {
       if (!controller.signal.aborted) setBusy('')
     }
   }
 
-  async function loadCounties(code: string, signal: AbortSignal) {
-    setState(code)
-    setCounties(undefined)
-    setCounty('')
-    setPlaces(undefined)
-    setPlace('')
-    const group = await liveAreas(key.current, signal, code)
-    if (!signal.aborted) setCounties(group)
+  function connectWith(value: string) {
+    void run('Checking your key and listing states…', async (signal) => {
+      const choices = await liveStates(value, signal)
+      if (signal.aborted) return
+      keyRef.current = value
+      setStates(choices)
+    })
   }
 
   function connect(e: FormEvent) {
     e.preventDefault()
     const value = input.current?.value.trim()
     if (!value) return
-    key.current = value
     input.current!.value = ''
-    void run('Retrieving states and counties…', async (signal) => {
-      const choices = await liveStates(key.current, signal)
-      if (signal.aborted) return
-      setStates(choices)
-      await loadCounties(choices.find((s) => s.code === '42')?.code ?? choices[0].code, signal)
-    })
+    connectWith(value)
   }
 
-  function loadPlaces() {
-    void run('Retrieving county subdivisions…', async (signal) => {
-      const group = await liveAreas(key.current, signal, state, county.slice(2))
-      if (!signal.aborted) setPlaces(group)
-    })
+  function forget() {
+    active.current?.abort()
+    keyRef.current = ''
+    setStates([])
+    setBusy('')
+    setError('')
   }
 
-  const selected = place
-    ? places?.rows.find((r) => r.geoid === place)
-    : counties?.rows.find((r) => r.fips === county)
-  const matched = (place ? places : counties)?.matched ?? false
-  const statewide = useMemo(() => counties && liveResults(counties), [counties])
-  const results = useMemo(
-    () => (selected ? liveResults({ rows: [selected], matched }) : statewide),
-    [selected, matched, statewide],
-  )
-  const stateName = states.find((s) => s.code === state)?.name
+  function open() {
+    if (state === '42') return pennsylvania()
+    const choice = states.find((s) => s.code === state)
+    if (!choice) return
+    void run(`Loading ${choice.name} from Census, TIGERweb and the National Transit Map…`, async (signal) => {
+      const data = await loadState(keyRef.current, choice, signal)
+      if (!signal.aborted) load(data)
+    })
+  }
 
   return (
     <section className="space-y-4">
-      <div>
-        <p className="font-semibold">
-          This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
-        </p>
-        <p className="muted">
-          Query the{' '}
-          <a href={sourcesURL} target="_blank" rel="noreferrer">
-            2019–2023 American Community Survey
-          </a>{' '}
-          with the model’s default assumptions. Only the Pennsylvania snapshot is benchmarked.{' '}
-          <a
-            href="https://www.census.gov/data/developers/about/terms-of-service.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            API terms
-          </a>
-        </p>
-      </div>
+      <p className="muted">
+        Run the same four scenarios, rankings, maps and exports for any state. Pennsylvania opens the saved
+        benchmark without a key. Other states use the{' '}
+        <a href={sourcesURL} target="_blank" rel="noreferrer">
+          2019–2023 American Community Survey
+        </a>{' '}
+        requested live with your Census key. This product uses the Census Bureau Data API but is not endorsed
+        or certified by the Census Bureau.{' '}
+        <a href="https://www.census.gov/data/developers/about/terms-of-service.html" target="_blank" rel="noreferrer">
+          API terms
+        </a>
+      </p>
       {!states.length ? (
         <form onSubmit={connect} className="space-y-3" autoComplete="off">
           <label className="block">
@@ -143,176 +119,54 @@ export function Live() {
             <button className="btn primary" type="submit" disabled={!!busy}>
               Connect to Census
             </button>
+            {current !== '42' && (
+              <button className="btn" type="button" onClick={pennsylvania} disabled={!!busy}>
+                Back to Pennsylvania
+              </button>
+            )}
             <a href="https://api.census.gov/data/key_signup.html" target="_blank" rel="noreferrer">
               Get a free key
             </a>
           </div>
         </form>
       ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="min-w-0">
-              State
-              <select
-                aria-label="State"
-                className="field block w-full mt-1"
-                value={state}
-                onChange={(e) => {
-                  const code = e.target.value
-                  void run('Retrieving counties…', (s) => loadCounties(code, s))
-                }}
-              >
-                {states.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-0">
-              County
-              <select
-                aria-label="County"
-                className="field block w-full mt-1"
-                value={county}
-                disabled={!counties}
-                onChange={(e) => {
-                  active.current?.abort()
-                  setBusy('')
-                  setError('')
-                  setCounty(e.target.value)
-                  setPlace('')
-                  setPlaces(undefined)
-                }}
-              >
-                <option value="">Whole state</option>
-                {counties?.rows.map((r) => (
-                  <option key={r.fips} value={r.fips}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {county &&
-            (places ? (
-              <label className="block">
-                County subdivision
-                <select
-                  aria-label="County subdivision"
-                  className="field block w-full mt-1"
-                  value={place}
-                  onChange={(e) => setPlace(e.target.value)}
-                >
-                  <option value="">Whole county</option>
-                  {places.rows.map((r) => (
-                    <option key={r.geoid} value={r.geoid}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <button type="button" className="btn" disabled={!!busy} onClick={loadPlaces}>
-                Load county subdivisions
-              </button>
-            ))}
-        </>
-      )}
-      {busy && <p role="status">{busy}</p>}
-      {error && <p role="alert">{error}</p>}
-      {results && counties && (
         <div className="space-y-3">
-          <h3>
-            {selected ? selected.name + ', ' : ''}
-            {stateName} · {years}-year stock change
-          </h3>
-          {selected && statewide?.baseline && (
-            <p className="muted">
-              Statewide baseline across {n(counties.rows.length)} counties {signed(statewide.baseline.net)}{' '}
-              homes ({signed(statewide.baseline.low)} to {signed(statewide.baseline.high)}).
-            </p>
-          )}
-          <div className="table-wrap overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr>
-                  <th scope="col">Scenario</th>
-                  <th scope="col">Net homes and range</th>
-                  <th scope="col">Added vs. baseline</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scenarios.map((s) => {
-                  const r = results[s]
-                  const snapshotOnly = !matched && (s === 'tod' || s === 'fees')
-                  return (
-                    <tr key={s}>
-                      <th scope="row">
-                        {labels[s]}
-                        {r && r.covered < r.total && (
-                          <span className="block muted">
-                            {r.covered} of {r.total} counties
-                          </span>
-                        )}
-                      </th>
-                      {r ? (
-                        <>
-                          <td>
-                            {signed(r.net)}
-                            <span className="block muted">
-                              {signed(r.low)} to {signed(r.high)}
-                            </span>
-                          </td>
-                          <td>
-                            {s === 'baseline' ? (
-                              'Reference'
-                            ) : (
-                              <>
-                                {signed(r.delta)}
-                                <span className="block muted">
-                                  {signed(r.deltaLow)} to {signed(r.deltaHigh)}
-                                </span>
-                              </>
-                            )}
-                          </td>
-                        </>
-                      ) : (
-                        <td colSpan={2}>
-                          {snapshotOnly ? 'Pennsylvania snapshot only' : 'Insufficient local data'}
-                        </td>
-                      )}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <label className="block">
+            State
+            <select
+              aria-label="State"
+              className="field block w-full mt-1"
+              value={state}
+              disabled={!!busy}
+              onChange={(e) => setState(e.target.value)}
+            >
+              {states.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                  {s.code === '42' ? ' · saved benchmark' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn primary" onClick={open} disabled={!!busy || !state}>
+              Open state
+            </button>
+            <button className="btn" onClick={forget} disabled={!!busy}>
+              Forget key
+            </button>
           </div>
           <p className="muted">
-            State results sum county estimates. Ranges show sensitivity to individual assumptions. Small areas
-            have larger sampling uncertainty.
+            Large states can take a minute. Counties without complete Census inputs are left out of a
+            reform’s total and counted on screen.
           </p>
-          {matched && (
-            <p className="muted">
-              Pennsylvania uses saved major station coverage and 2021–2025 permit costs.
-              {selected && (
-                <>
-                  {' '}
-                  County cost proxy {money(selected.hardCost)} per unit ({costNames[selected.costSource]}).
-                </>
-              )}
-              {place && ' Subdivisions inherit both county inputs.'}
-              {results.tod &&
-                results.tod.covered < results.tod.total &&
-                ' The transit increment covers only counties with station data.'}
-            </p>
-          )}
         </div>
       )}
-      {(states.length > 0 || busy || error) && (
-        <button className="btn" type="button" onClick={disconnect}>
-          Disconnect and clear key
-        </button>
+      {busy && <p role="status">{busy}</p>}
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
       )}
     </section>
   )

@@ -202,8 +202,12 @@ export function analyze(rows: Row[], params: Params = defaults) {
   const baseline = total(rows, p, 'baseline')
   if (baseline === null) return results
   for (const scenario of scenarios) {
-    // Only transit offers a partial subtotal. The statewide baseline stays whole.
-    const subset = scenario === 'tod' ? rows.filter(r => r.stops !== null) : rows
+    // Transit adds only counties with observed records. Other reforms add only
+    // counties whose Census inputs support the estimate, and report the count.
+    // The statewide baseline stays whole.
+    const subset = scenario === 'tod' ? rows.filter(r => r.stops !== null)
+      : scenario === 'baseline' ? rows
+      : rows.filter(r => total([r], p, scenario) !== null)
     const center = subset.length ? total(subset, p, scenario) : null
     if (center === null) continue
     let low = center, high = center

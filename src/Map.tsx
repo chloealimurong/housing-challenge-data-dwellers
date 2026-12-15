@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoMercator, geoPath } from 'd3-geo'
+import { geoBounds, geoMercator, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity } from 'd3-zoom'
 import type { FeatureCollection } from 'geojson'
@@ -97,7 +97,11 @@ export function ImpactMap({
     x == null ? 'url(#no-data)' : x === 0 && !hasNeg ? colors[0] : colors[cuts.filter((c) => x >= c).length]
   const shape = useMemo(() => {
     if (!geo?.features.length || !geo.features.some((f) => f.geometry)) return null
-    const projection = geoMercator().fitExtent(
+    // Center on the state's own longitude so Alaska's Aleutians, which cross
+    // the 180th meridian, are not split across the map.
+    const [[west], [east]] = geoBounds(geo)
+    const middle = west <= east ? (west + east) / 2 : (west + east + 360) / 2
+    const projection = geoMercator().rotate([-middle, 0]).fitExtent(
       [
         [tracts ? 35 : 64, 30],
         [tracts ? 865 : 836, 430],

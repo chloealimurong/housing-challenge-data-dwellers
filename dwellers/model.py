@@ -222,7 +222,14 @@ def analyze(rows, params=defaults):
     for scenario in SCENARIOS:
         # Transit is an explicitly partial subtotal, with no imputation for
         # counties outside the observed network. Keep their baseline intact.
-        subset = [r for r in rows if r['stops'] is not None] if scenario == 'tod' else rows
+        # Reforms elsewhere add only counties whose Census inputs support the
+        # estimate. The result reports covered and total counties, never silently.
+        if scenario == 'tod':
+            subset = [r for r in rows if r['stops'] is not None]
+        elif scenario == 'baseline':
+            subset = rows
+        else:
+            subset = [r for r in rows if PARTS[scenario](r, p)[scenario] is not None]
         center = _total(subset, p, scenario) if subset else None
         if center is None:
             results[scenario] = None
