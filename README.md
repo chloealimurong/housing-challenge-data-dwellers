@@ -1,10 +1,10 @@
 # Data Dwellers · Housing Policy Explorer for any state
 
-**Which reform could add the most homes over five years, and what would change that answer?** State and local policy staff can compare three reforms with a continuation of current rules, change the assumptions and inspect the result county by county. The outcome is the net change in housing units, including construction and losses.
+**Which reform could add the most homes over five years in your state, and what would change that answer?** State and local policy staff anywhere in the United States can enter a free Census API key, choose their state, compare three reforms with a continuation of current rules, change the assumptions, inspect the result county by county and tract by tract, and export a CSV, a map or a PDF policy brief. The outcome is the net change in housing units, including construction and losses. Pennsylvania opens first as the saved, tested example that needs no key.
 
 ![Pennsylvania comparison and map of estimated additional ADUs](docs/explorer.png)
 
-## Try the comparison
+## Try the comparison with the Pennsylvania example
 
 Choose **Above baseline** to compare the additional homes for each reform. Open a row to see the calculation, its main drivers and its limits. Each band changes one assumption at a time. The reforms hold the baseline fixed. These ranges describe sensitivity and have no probability attached.
 
@@ -26,7 +26,7 @@ The [policy brief](docs/POLICY_SCENARIO_COMPARISON.md) explains what to investig
 
 ## Any state, with your own Census key
 
-Choose **Any state** in the footer or the state name under the title. Pennsylvania opens the saved, tested benchmark with no key. Every other state, the District of Columbia and Puerto Rico run the same four scenarios, county rankings, maps, tract and town drill-downs, baseline check and exports with a free [Census API key](https://api.census.gov/data/key_signup.html) that stays in browser memory. The browser requests:
+Choose **Any state** in the footer or the state name under the title. Pennsylvania opens the saved, tested benchmark with no key. Every other state, the District of Columbia and Puerto Rico run the same four scenarios, county rankings, maps, tract and town drill-downs, baseline check and exports with a free [Census API key](https://api.census.gov/data/key_signup.html) that stays in browser memory. **Export report** then offers the CSV, the map image and a five-page **PDF brief** for whichever state and assumptions are open: the comparison, the largest county gains and a map for each reform, and the sources. The browser's print dialog saves it as a PDF. The browser requests:
 
 | Input | Source | Key |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ The live design adapts Chloe Alimurong's December 9 prototype, which first let u
 - Outlines are generalized to about 50 m for counties and 10 m for tracts, so a station within metres of a boundary can be assigned to the neighbouring area.
 - Census can revise a release. Only the Pennsylvania snapshot is pinned by checksum.
 
-A test feeds the Pennsylvania snapshot through the live loader with simulated Census, TIGERweb and transit responses and reproduces the saved baseline, ADU and fee results.
+A test feeds the Pennsylvania snapshot through the live loader with simulated Census, TIGERweb and transit responses and reproduces the saved baseline, ADU and fee results. Browser tests open a simulated Delaware and print its PDF brief. `tests/live-services.test.ts` checks the real services for Delaware when run with `LIVE_SERVICES=1` (and `CENSUS_API_KEY` for the keyed part); CI runs it without blocking the build.
 
 ## Where would you pilot a reform?
 

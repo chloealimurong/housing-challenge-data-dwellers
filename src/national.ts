@@ -271,7 +271,7 @@ export function assign(points: Station[], features: Feature[]) {
   return { counts, located }
 }
 
-async function railStops(shape: FeatureCollection, signal: AbortSignal) {
+export async function railStops(shape: FeatureCollection, signal: AbortSignal) {
   const [[w, s], [e, n]] = geoBounds(shape)
   // Alaska crosses the 180th meridian, so split its envelope in two.
   const boxes = w <= e ? [[w, s, e, n]] : [[w, s, 180, n], [-180, s, e, n]]
@@ -345,26 +345,30 @@ function liveSources(costs: Costs): Source[] {
   ]
 }
 
+export function countyOutlines(code: string, signal: AbortSignal) {
+  return arcgis(
+    endpoints.tiger + '/82',
+    {
+      where: `STATE='${code}'`,
+      outFields: 'GEOID,AREALAND',
+      returnGeometry: 'true',
+      outSR: '4326',
+      maxAllowableOffset: '0.0005',
+      geometryPrecision: '5',
+      f: 'geojson',
+    },
+    signal,
+    500,
+  )
+}
+
 export async function loadState(key: string, state: StateChoice, signal: AbortSignal): Promise<Dataset> {
   const within = 'state:' + state.code
   const [current, old, dhc, outline, costs] = await Promise.all([
     census(endpoints.acs, variables, 'county:*', within, key, signal),
     census(endpoints.acsOld, ['B25001_001E', 'B25034_002E'], 'county:*', within, key, signal).catch(() => []),
     census(endpoints.dhc, ['P2_001N', 'P2_003N'], 'county:*', within, key, signal).catch(() => []),
-    arcgis(
-      endpoints.tiger + '/82',
-      {
-        where: `STATE='${state.code}'`,
-        outFields: 'GEOID,AREALAND',
-        returnGeometry: 'true',
-        outSR: '4326',
-        maxAllowableOffset: '0.0005',
-        geometryPrecision: '5',
-        f: 'geojson',
-      },
-      signal,
-      500,
-    ),
+    countyOutlines(state.code, signal),
     loadJSON<Costs>('national-costs.json', signal),
   ])
   if (!current.length) throw fail()

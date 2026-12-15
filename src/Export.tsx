@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { FileSpreadsheet, Image, FileCode2 } from 'lucide-react'
+import { FileSpreadsheet, Image, FileCode2, FileText } from 'lucide-react'
+import type { FeatureCollection } from 'geojson'
+import { openBrief } from './Brief'
 import { backtest, constants, specs, type Params, type Scenario } from './model'
 import {
   evaluate,
@@ -31,6 +33,7 @@ type Report = {
   state: Results
   results: Results
   map: boolean
+  shape: FeatureCollection | null
 }
 function save(blob: Blob, name: string) {
   const link = document.createElement('a')
@@ -237,6 +240,21 @@ export function Exports(a: Report) {
       </p>
       <button className="btn primary" onClick={() => download('csv')}>
         <FileSpreadsheet /> Download CSV
+      </button>
+      <h3>Policy brief (PDF)</h3>
+      <p>
+        A five-page brief for {a.data.name ?? 'Pennsylvania'} at your current assumptions: the comparison,
+        the largest county gains and a map for each reform, and the sources. Choose Save as PDF in the print
+        dialog.
+      </p>
+      <button
+        className="btn"
+        onClick={() => {
+          const opened = openBrief({ data: a.data, rows: a.rows, p: a.p, shape: a.shape, mode: costModeNames[a.mode] })
+          status(opened ? 'Brief opened in a new window.' : 'Allow pop-ups for this site to open the brief.')
+        }}
+      >
+        <FileText /> Open PDF brief
       </button>
       <h3>Map image</h3>
       <p>

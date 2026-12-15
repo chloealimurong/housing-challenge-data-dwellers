@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
-import { readFile, access } from 'node:fs/promises'
+import { readFile, access, mkdir, writeFile } from 'node:fs/promises'
 
 const scenario = (page: Page, k: string) => page.locator('[data-scenario="' + k + '"]')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -307,4 +307,28 @@ test('any state opens live with a key: scenarios, map, rankings and export', asy
   const csv = (await download(page, 'CSV')).toString()
   expect(csv).toContain('Delaware')
   expect(csv).not.toContain('smoke key')
+  // The PDF brief opens for the same state and settings and prints to a real PDF.
+  const [brief] = await Promise.all([page.waitForEvent('popup'), button(page, 'Open PDF brief').click()])
+  await expect(brief.locator('section')).toHaveCount(5)
+  await expect(brief.locator('header').first()).toContainText('Delaware policy brief')
+  await expect(brief.locator('body')).not.toContainText('NaN')
+  const pdf = await brief.pdf({ preferCSSPageSize: true })
+  expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  expect(pdf.length).toBeGreaterThan(10000)
+  await mkdir('output', { recursive: true })
+  await writeFile('output/Delaware-brief-test.pdf', pdf)
+})
+
+test('the Pennsylvania benchmark brief prints with the saved figures', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('[data-area]')).toHaveCount(67)
+  await button(page, 'Export report').click()
+  const [brief] = await Promise.all([page.waitForEvent('popup'), button(page, 'Open PDF brief').click()])
+  await expect(brief.locator('section')).toHaveCount(5)
+  await expect(brief.locator('h1').first()).toHaveText('Transit-oriented density adds the most homes in Pennsylvania')
+  await expect(brief.locator('body')).toContainText('+47,838 net homes')
+  const pdf = await brief.pdf({ preferCSSPageSize: true })
+  expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  await mkdir('output', { recursive: true })
+  await writeFile('output/Pennsylvania-brief-test.pdf', pdf)
 })

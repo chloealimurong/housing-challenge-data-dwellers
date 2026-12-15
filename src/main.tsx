@@ -494,6 +494,17 @@ function App({
                 {note}
               </p>
             ))}
+            {!data.live && !county && (
+              <div className="notice start">
+                <span>
+                  Showing Pennsylvania, the saved example that needs no key. Enter a free Census API key to run
+                  every scenario, map, ranking and PDF brief for your own state.
+                </span>{' '}
+                <button className="btn primary" onClick={() => open('live')}>
+                  <MapPin /> Choose your state
+                </button>
+              </div>
+            )}
             {data.live && !county && (
               <p className="notice">
                 Live Census estimates for {data.name}. Pennsylvania is the saved, tested benchmark; live
@@ -608,6 +619,7 @@ function App({
               state={statewide}
               results={results}
               map={showMap || page === 'counties'}
+              shape={shape}
             />
           ) : modal === 'live' ? (
             <Suspense fallback={<p>Loading…</p>}>
