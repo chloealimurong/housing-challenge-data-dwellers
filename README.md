@@ -1,19 +1,19 @@
-# Data Dwellers · Pennsylvania Housing Policy Explorer
+# Data Dwellers · Housing Policy Explorer for any state
 
-**Which reform could add the most homes over five years, and what would change that answer?** State and local policy staff can compare three reforms with a continuation of current rules, change the assumptions and inspect the result county by county. The outcome is the net change in housing units, including construction and losses.
+**Which reform could add the most homes over five years in your state, and what would change that answer?** State and local policy staff anywhere in the United States can enter a free Census API key, choose their state, compare three reforms with a continuation of current rules, change the assumptions, inspect the result county by county and tract by tract, and export a CSV, a map or a PDF policy brief. The outcome is the net change in housing units, including construction and losses. Pennsylvania opens first as the saved, tested example that needs no key.
 
 ![Pennsylvania comparison and map of estimated additional ADUs](docs/explorer.png)
 
-## Try the comparison
+## Try the comparison with the Pennsylvania example
 
 Choose **Above baseline** to compare the additional homes for each reform. Open a row to see the calculation, its main drivers and its limits. Each band changes one assumption at a time. The reforms hold the baseline fixed. These ranges describe sensitivity and have no probability attached.
 
 | Five-year scenario | Net change | Additional homes | Range for the additional homes |
 | --- | ---: | ---: | ---: |
-| Current rules | +47,838 | Reference | Baseline net range 18,939–76,736 |
-| One accessory dwelling unit (ADU) | +49,628 | +1,790 | 378–9,588 |
-| Higher density near major transit | +58,430 | +10,593 | 4,300–21,185 |
-| Reduce development fees by 50% | +50,370 | +2,532 | 973–4,088 |
+| Current rules | <!--pa:baseline.net-->+30,786<!--/pa--> | Reference | Baseline net range <!--pa:baseline.low-->-6,639<!--/pa--> to <!--pa:baseline.high-->68,210<!--/pa--> |
+| One accessory dwelling unit (ADU) | <!--pa:adu.net-->+32,576<!--/pa--> | <!--pa:adu.delta-->+1,790<!--/pa--> | <!--pa:adu.deltaLow-->378<!--/pa-->–<!--pa:adu.deltaHigh-->9,588<!--/pa--> |
+| Higher density near major transit | <!--pa:tod.net-->+41,378<!--/pa--> | <!--pa:tod.delta-->+10,593<!--/pa--> | <!--pa:tod.deltaLow-->4,300<!--/pa-->–<!--pa:tod.deltaHigh-->21,185<!--/pa--> |
+| Reduce development fees by 50% | <!--pa:fees.net-->+33,318<!--/pa--> | <!--pa:fees.delta-->+2,532<!--/pa--> | <!--pa:fees.deltaLow-->973<!--/pa-->–<!--pa:fees.deltaHigh-->4,088<!--/pa--> |
 
 The baseline includes all 67 counties. Transit gains cover the 54 counties with records. Philadelphia accounts for about 77% of that gain. Thirteen counties lack transit records and have unknown effects. The statewide sums use unrounded values. The reforms may affect the same sites, so adding their gains together risks double counting.
 
@@ -23,6 +23,31 @@ The baseline includes all 67 counties. Transit gains cover the 54 counties with 
 4. Open **Baseline check** to compare the historical projection with observed growth and a no-growth alternative. Rural errors warrant particular caution. **Export report** saves settings, results, sources and ranges as CSV. The map view also exports SVG and PNG.
 
 The [policy brief](docs/POLICY_SCENARIO_COMPARISON.md) explains what to investigate before making a decision. This is a screening exercise. It cannot establish causation, construction commitments, affordability or buildable parcels.
+
+## Any state, with your own Census key
+
+Choose **Any state** in the footer or the state name under the title. Pennsylvania opens the saved, tested benchmark with no key. Every other state, the District of Columbia and Puerto Rico run the same four scenarios, county rankings, maps, tract and town drill-downs, baseline check and exports with a free [Census API key](https://api.census.gov/data/key_signup.html) that stays in browser memory. **Export report** then offers the CSV, the map image and a five-page **PDF brief** for whichever state and assumptions are open: the comparison, the largest county gains and a map for each reform, and the sources. The browser's print dialog saves it as a PDF. The browser requests:
+
+| Input | Source | Key |
+| --- | --- | --- |
+| Housing stock, values, incomes, rents, tenure, structure type (ACS 2019–23) for counties, tracts and county subdivisions | Census Data API | Your key |
+| Baseline check stock (ACS 2014–18) and rural shares (2020 Census P2) | Census Data API | Your key |
+| County and tract outlines and land area | Census TIGERweb, ACS 2023 boundaries | None |
+| Rail stations (tram, subway, rail) | USDOT National Transit Map | None |
+| Permit value per unit, 2021–25 | [national-costs.json](public/national-costs.json), pinned and rebuilt by `make data` | None |
+| Year built and structure type for each county and its Census region (ACS 2019–23 B25034, B25024), for the local loss adjustment | Census Data API | Your key |
+| County population, July 2020, 2023 and 2025 (Census estimates, Vintage 2025) | [national-population.json](public/national-population.json), pinned and rebuilt by `make data` | None |
+| Regional home loss rates (American Housing Survey, 2015–2017) | [assumptions.json](assumptions.json) | None |
+
+The live design adapts Chloe Alimurong's December 9 prototype, which first let users pick any state, county and town with their own key. Live results follow the same formulas and tests as Pennsylvania, with these differences:
+
+- A county without a rail record in the National Transit Map counts as zero stations. Pennsylvania instead withholds those counties. Missing feeds therefore understate transit gains elsewhere.
+- Counties with suppressed Census cells are left out of a reform's total and counted on screen. The baseline always covers every county.
+- Connecticut's planning regions and Alaska's Chugach and Copper River areas have no 2014–18 match, so the baseline check leaves them out. Areas with no permits under the 2023 code use the state permit cost. Puerto Rico has no permit file and uses the national figure.
+- Outlines are generalized to about 50 m for counties and 10 m for tracts, so a station within metres of a boundary can be assigned to the neighbouring area.
+- Census can revise a release. Only the Pennsylvania snapshot is pinned by checksum.
+
+A test feeds the Pennsylvania snapshot through the live loader with simulated Census, TIGERweb and transit responses and reproduces the saved baseline, ADU and fee results. Browser tests open a simulated Delaware and print its PDF brief. `tests/live-services.test.ts` checks the real services for Delaware when run with `LIVE_SERVICES=1` (and `CENSUS_API_KEY` for the keyed part); CI runs it without blocking the build.
 
 ## Where would you pilot a reform?
 
@@ -50,7 +75,7 @@ For the full rehearsal use `make setup data test check`. To launch all levels on
 - [Data instructions](data/README.md) explain the acquisition stages. To substitute a permit series, edit the adapter in `dwellers/fetch.py`, preserve five-digit county identifiers and valuation and unit fields, document the terms and vintage, and update verified hashes. Then rerun `make data test` and explain changed results. Keep raw inputs, local tables and generated artifacts out of Git.
 - [Model and assumptions](docs/MODEL_AND_ASSUMPTIONS.md) describes equations and proxy choices. Change parameter values and bounds in [assumptions.json](assumptions.json). [Python](dwellers/model.py) produces the reference. [TypeScript](src/model.ts) recalculates in the browser. Tests check agreement on Pennsylvania, individual counties and changed settings. Review differences before refreshing the controlled fixtures with `PYTHONPATH=. uv run --frozen python tests/fixtures/generate.py`.
 - [Regression notes](docs/REGRESSION.md) compare the new model with the team's December 9 prototype. The original decision workbooks, presentation and R cost reader are historical design material. The build runs entirely from the current code and documented public inputs.
-- **Live Census** is optional. It requests 2019–23 ACS data directly from Census with a key supplied in the browser. The key stays in memory while the dialog is open. Only Pennsylvania has the full benchmark. Elsewhere the live view limits estimates to the supported baseline and ADU calculations. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
+- **Any state** is optional. It requests the Census inputs above directly from Census with a key supplied in the browser. The key stays in memory while the window is open and never enters files, exports or logs. Pennsylvania remains the pinned benchmark. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
 ## Review and reuse
 

@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { FileSpreadsheet, Image, FileCode2 } from 'lucide-react'
-import { backtest, constants, specs, type Params, type Scenario } from './model'
+import { FileSpreadsheet, Image, FileCode2, FileText } from 'lucide-react'
+import type { FeatureCollection } from 'geojson'
+import { openBrief } from './Brief'
+import { backtest, breakdown, constants, specs, type Params, type Scenario } from './model'
 import {
   evaluate,
   full,
@@ -31,6 +33,7 @@ type Report = {
   state: Results
   results: Results
   map: boolean
+  shape: FeatureCollection | null
 }
 function save(blob: Blob, name: string) {
   const link = document.createElement('a')
@@ -42,11 +45,11 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }
 const cell = (x: unknown) =>
-  x == null ? '' : typeof x === 'number' ? String(+x.toFixed(8)) : '"' + String(x).replaceAll('"', '""') + '"'
+  x == null || (typeof x === 'number' && !Number.isFinite(x)) ? '' : typeof x === 'number' ? String(+x.toFixed(8)) : '"' + String(x).replaceAll('"', '""') + '"'
 export function reportCSV(a: Report) {
   const lines: unknown[][] = [
-    ['Data Dwellers', 'Pennsylvania', '5-year housing stock change', dateISO()],
-    ['Focus', a.active?.name ?? 'Pennsylvania', full[a.scenario], layerNames[a.layer]],
+    ['Data Dwellers', a.data.name ?? 'Pennsylvania', a.data.live ? 'Live Census request' : 'Saved benchmark', '5-year housing stock change', dateISO()],
+    ['Focus', a.active?.name ?? a.data.name ?? 'Pennsylvania', full[a.scenario], layerNames[a.layer]],
     ['Cost rule', costModeNames[a.mode]],
     ['ADU scope', a.p.aduSqft < 600 ? 'Exploratory size below benchmark' : 'Benchmark size or larger'],
     [
@@ -90,18 +93,21 @@ export function reportCSV(a: Report) {
       'Predicted growth %',
       'Observed growth %',
       'Error (points)',
+      'Growth method',
+      'Yearly loss rate %',
       'Data note',
     ],
   )
   function add(scope: string, area: Area | null, r: Results) {
     const units = area?.units ?? a.rows.reduce((n, c) => n + c.units, 0)
     const b = area && !area.geoid ? backtest(area, a.p) : null
+    const detail = area && !area.unavailable ? breakdown(area, a.p) : null
     for (const k of scenarios) {
       const x = r[k]
       lines.push([
         scope,
-        area?.name ?? 'Pennsylvania',
-        area ? keyOf(area) : '42',
+        area?.name ?? a.data.name ?? 'Pennsylvania',
+        area ? keyOf(area) : (a.data.code ?? '42'),
         full[k],
         units,
         x?.net,
@@ -124,6 +130,8 @@ export function reportCSV(a: Report) {
         b ? b.predicted * 100 : null,
         b ? b.actual * 100 : null,
         b ? b.error * 100 : null,
+        detail?.growthMethod === 'population' ? 'Population estimates' : detail ? 'Recent building pace' : null,
+        detail ? detail.lossRate * 100 : null,
         area?.missing?.join(' / ') ||
           (area?.geoid?.length === 10 && k === 'tod' && x
             ? 'County station proxy'
@@ -229,7 +237,7 @@ export function Exports(a: Report) {
   return (
     <div className="prose">
       <h3>
-        {a.active?.name ?? 'Pennsylvania'} · {full[a.scenario]}
+        {a.active?.name ?? a.data.name ?? 'Pennsylvania'} · {full[a.scenario]}
       </h3>
       <p>
         The report includes the current inputs, sources, ranges, statewide totals, every county, the baseline
@@ -238,11 +246,26 @@ export function Exports(a: Report) {
       <button className="btn primary" onClick={() => download('csv')}>
         <FileSpreadsheet /> Download CSV
       </button>
+      <h3>Policy brief (PDF)</h3>
+      <p>
+        A five-page brief for {a.data.name ?? 'Pennsylvania'} at your current assumptions: the comparison,
+        the largest county gains and a map for each reform, and the sources. Choose Save as PDF in the print
+        dialog.
+      </p>
+      <button
+        className="btn"
+        onClick={() => {
+          const opened = openBrief({ data: a.data, rows: a.rows, p: a.p, shape: a.shape, mode: costModeNames[a.mode] })
+          status(opened ? 'Brief opened in a new window.' : 'Allow pop-ups for this site to open the brief.')
+        }}
+      >
+        <FileText /> Open PDF brief
+      </button>
       <h3>Map image</h3>
       <p>
         {show
           ? 'Full ' +
-            (extent ? extent + ' tract' : 'Pennsylvania county') +
+            (extent ? extent + ' tract' : (a.data.name ?? 'Pennsylvania') + ' county') +
             ' map with assumptions and sources. The image shows all areas without the selection outline.'
           : 'Choose a loaded map with estimates to download an image.'}
       </p>

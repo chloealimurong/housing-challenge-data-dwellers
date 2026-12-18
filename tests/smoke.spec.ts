@@ -1,7 +1,14 @@
 import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
-import { readFile, access } from 'node:fs/promises'
+import { readFile, access, mkdir, writeFile } from 'node:fs/promises'
 
+import snapshot from '../public/pa.json'
+
+// Headline figures come from the saved Python reference, so a data rebuild
+// cannot leave the browser checks behind.
+const reference = snapshot.reference as unknown as Record<string, { net: number; delta: number }>
+const signed = (x: number) => (x > 0 ? '+' : '') + x.toLocaleString('en-US', { maximumFractionDigits: 0 })
+const netOf = (k: string) => signed(reference[k].net)
 const scenario = (page: Page, k: string) => page.locator('[data-scenario="' + k + '"]')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const county = (page: Page) => page.getByLabel('County', { exact: true })
@@ -19,10 +26,10 @@ test('every policy, both scales, sensitivity, ranking reversals and reset', asyn
   await page.goto('/')
   await expect(page.locator('[data-area]')).toHaveCount(67)
   for (const [id, net] of Object.entries({
-    baseline: '+47,838',
-    adu: '+49,628',
-    fees: '+50,370',
-    tod: '+58,430',
+    baseline: netOf('baseline'),
+    adu: netOf('adu'),
+    fees: netOf('fees'),
+    tod: netOf('tod'),
   })) {
     const row = scenario(page, id)
     await row.click()
@@ -40,7 +47,7 @@ test('every policy, both scales, sensitivity, ranking reversals and reset', asyn
   await page.locator('#todRedev').press('Home')
   await button(page, 'View results').click()
   await expect(scenario(page, 'tod').locator('b')).toHaveText('+2,150')
-  await expect(scenario(page, 'fees').locator('b')).toHaveText('+2,532')
+  await expect(scenario(page, 'fees').locator('b')).toHaveText(signed(reference.fees.delta))
   await button(page, 'Custom assumptions').click()
   await page.getByRole('dialog').getByText('ADUs', { exact: true }).click()
   await page.locator('#uptake').press('ArrowRight')
@@ -131,7 +138,7 @@ test('county drill-down preserves statewide results and exports all Philadelphia
   await button(page, 'Above baseline').click()
   await page.locator('[data-area="42101"]').click()
   await expect(scenario(page, 'tod').locator('b')).toHaveText('+8,138')
-  await expect(page.locator('.banner')).toContainText('+58,430 net')
+  await expect(page.locator('.banner')).toContainText(netOf('tod') + ' net')
   await expect(page.locator('.banner')).toContainText('+10,593 above baseline')
   const local = page.getByLabel('Tract or county subdivision')
   await expect(page.locator('[data-area]')).toHaveCount(408)
@@ -187,10 +194,10 @@ test('missing map, failed live connection and failed snapshot stay understandabl
   await expect(page.locator('.geo-table tbody tr')).toHaveCount(67)
   await county(page).selectOption('42023')
   await expect(page.locator('.banner')).toContainText('Local data unavailable')
-  await button(page, 'Live Census').click()
+  await button(page, 'Any state').click()
   await page.getByPlaceholder('Paste your key').fill('offline smoke test')
   await button(page, 'Connect to Census').click()
-  await expect(page.getByRole('dialog')).toContainText('Census data unavailable')
+  await expect(page.getByRole('dialog')).toContainText('Census did not return usable data')
   await expect(page.getByPlaceholder('Paste your key')).toHaveValue('')
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
   await page.keyboard.press('Escape')
@@ -234,4 +241,101 @@ test('illustrative policy choices are reversible and do not stack hidden effects
   await expect(page.locator('#subsidy')).toHaveValue('0')
   await button(page, 'View results').click()
   await expect(scenario(page, 'adu')).toContainText('+1,790')
+})
+
+test('any state opens live with a key: scenarios, map, rankings and export', async ({ page }) => {
+  const snapshot = JSON.parse(await readFile('public/pa.json', 'utf8'))
+  const source = snapshot.counties.slice(0, 3)
+  const codes = ['001', '003', '005']
+  const cors = { 'access-control-allow-origin': '*' }
+  const fields: Record<string, string> = {
+    B25001_001E: 'units', B25034_002E: 'built2020', B25076_001E: 'p25', B25077_001E: 'p50',
+    B25078_001E: 'p75', B25081_001E: 'ownUnits', B25081_002E: 'withMort', B25032_001E: 'occupiedUnits',
+    B25032_013E: 'renterUnits', B25032_003E: 'ownDet', B25032_004E: 'ownAtt', B25024_002E: 'sfDet',
+    B25024_003E: 'sfAtt',
+  }
+  const bracket = (t: string, i: number) => t + '_' + String(i + 3).padStart(3, '0') + 'E'
+  const census: string[] = []
+  await page.route('https://api.census.gov/**', (route) => {
+    const url = new URL(route.request().url())
+    census.push(url.searchParams.get('key') ?? '')
+    const get = url.searchParams.get('get')!.split(',')
+    if (url.searchParams.get('for') === 'state:*')
+      return route.fulfill({ headers: cors, json: [['NAME', 'state'], ['Pennsylvania', '42'], ['Delaware', '10']] })
+    const rows = source.map((r: Record<string, number | number[]>, i: number) => {
+      const v: Record<string, string> = { NAME: ['Kent', 'New Castle', 'Sussex'][i] + ' County, Delaware' }
+      for (const [k, f] of Object.entries(fields)) v[k] = String(r[f])
+      ;(r.income as number[]).forEach((x, j) => (v[bracket('B25118', j)] = String(x)))
+      ;(r.rent as number[]).forEach((x, j) => (v[bracket('B25056', j)] = String(x)))
+      v.B25001_001E = String(r[url.pathname.includes('2018') ? 'oldUnits' : 'units'])
+      v.B25034_002E = String(r[url.pathname.includes('2018') ? 'oldBuilt' : 'built2020'])
+      v.P2_001N = '1000'
+      v.P2_003N = String(i * 400)
+      return [...get.map((k) => v[k]), '10', codes[i]]
+    })
+    return route.fulfill({ headers: cors, json: [[...get, 'state', 'county'], ...rows] })
+  })
+  await page.route('https://tigerweb.geo.census.gov/**', (route) =>
+    route.fulfill({
+      headers: cors,
+      json: {
+        type: 'FeatureCollection',
+        features: codes.map((c, i) => ({
+          type: 'Feature',
+          properties: { GEOID: '10' + c, AREALAND: 1.5e9 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[-75.8, 38.5 + i * 0.4], [-75.8, 38.9 + i * 0.4], [-75.2, 38.9 + i * 0.4], [-75.2, 38.5 + i * 0.4], [-75.8, 38.5 + i * 0.4]]],
+          },
+        })),
+      },
+    }),
+  )
+  await page.route('https://services.arcgis.com/**', (route) =>
+    route.fulfill({
+      headers: cors,
+      json: { features: [{ attributes: { feed_id: 'f', stop_id: 'w', parent_station: null, location_type: '1', stop_type: '2', stop_lon: -75.55, stop_lat: 39.7 } }] },
+    }),
+  )
+  await page.goto('/')
+  await button(page, 'Any state').click()
+  await page.getByPlaceholder('Paste your key').fill('smoke key')
+  await button(page, 'Connect to Census').click()
+  await page.getByLabel('State', { exact: true }).selectOption('10')
+  await button(page, 'Open state').click()
+  await expect(page.locator('[data-area]')).toHaveCount(3)
+  await expect(page.locator('.subline')).toContainText('Delaware')
+  for (const id of ['baseline', 'adu', 'tod', 'fees']) await expect(scenario(page, id).locator('b')).not.toHaveText('—')
+  expect(census.every((k) => k === 'smoke key')).toBe(true)
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
+  await button(page, 'County rankings').click()
+  await expect(page.locator('#county-list tbody tr')).toHaveCount(3)
+  await button(page, 'Export report').click()
+  const csv = (await download(page, 'CSV')).toString()
+  expect(csv).toContain('Delaware')
+  expect(csv).not.toContain('smoke key')
+  // The PDF brief opens for the same state and settings and prints to a real PDF.
+  const [brief] = await Promise.all([page.waitForEvent('popup'), button(page, 'Open PDF brief').click()])
+  await expect(brief.locator('section')).toHaveCount(5)
+  await expect(brief.locator('header').first()).toContainText('Delaware policy brief')
+  await expect(brief.locator('body')).not.toContainText('NaN')
+  const pdf = await brief.pdf({ preferCSSPageSize: true })
+  expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  expect(pdf.length).toBeGreaterThan(10000)
+  await mkdir('output', { recursive: true })
+  await writeFile('output/Delaware-brief-test.pdf', pdf)
+})
+
+test('the Pennsylvania benchmark brief prints with the saved figures', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('[data-area]')).toHaveCount(67)
+  await button(page, 'Export report').click()
+  const [brief] = await Promise.all([page.waitForEvent('popup'), button(page, 'Open PDF brief').click()])
+  await expect(brief.locator('section')).toHaveCount(5)
+  await expect(brief.locator('h1').first()).toHaveText('Transit-oriented density adds the most homes in Pennsylvania')
+  await expect(brief.locator('body')).toContainText(netOf('baseline') + ' net homes')
+  const pdf = await brief.pdf({ preferCSSPageSize: true })
+  expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  await mkdir('output', { recursive: true })
+  await writeFile('output/Pennsylvania-brief-test.pdf', pdf)
 })

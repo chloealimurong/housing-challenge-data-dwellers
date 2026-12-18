@@ -36,6 +36,67 @@ def _valid(*xs):
     return all(isinstance(x, (int, float)) and isfinite(x) and x >= 0 for x in xs)
 
 
+LOSSES = CONFIG['losses']
+POPULATION = CONFIG['population']
+
+
+def region_of(fips):
+    return next((name for name, r in LOSSES['regions'].items() if fips[:2] in r['states']), None)
+
+
+def regional_rate(region):
+    """Net yearly loss: permanent losses minus homes added back in other ways."""
+    rows = [LOSSES['regions'][region]] if region else list(LOSSES['regions'].values())
+    lost = sum(r['lost'] - r['addedBack'] for r in rows)
+    return lost / sum(r['stock'] for r in rows) / LOSSES['years']
+
+
+AGE_RATES = [r['lost'] / r['stock'] / LOSSES['years'] for r in LOSSES['age']]
+TYPE_RATES = [r['lost'] / r['stock'] / LOSSES['years'] for r in LOSSES['type']]
+
+
+def loss_mix(age, type_):
+    """Group ACS B25034_002–011 and B25024_002–011 like the AHS rows."""
+    if not age or not type_ or len(age) != 10 or len(type_) != 10 or not _valid(*age, *type_):
+        return None
+    return dict(age=[age[0] + age[1], *age[2:]],
+                type=[type_[0], type_[1], sum(type_[2:8]), type_[8] + type_[9]])
+
+
+def _score(counts, rates):
+    n = sum(counts)
+    return sum(c * r for c, r in zip(counts, rates)) / n if n else None
+
+
+def risk_score(mix):
+    """Age and type are treated as independent, as in Chloe's tool."""
+    if not mix:
+        return None
+    a, t = _score(mix['age'], AGE_RATES), _score(mix['type'], TYPE_RATES)
+    return None if a is None or t is None else a * t
+
+
+def relative_risk(county, region):
+    c, r = risk_score(county), risk_score(region)
+    return None if c is None or not r else c / r
+
+
+def loss_rate_for(row, scale=1):
+    risk = row.get('lossRisk')
+    return regional_rate(region_of(row['fips'])) * (risk if _valid(risk) else 1) * scale
+
+
+def population_growth(row):
+    """None where either period lost residents: keep the building pace there."""
+    p20, p23, p25 = (row.get(k) for k in ('pop2020', 'pop2023', 'pop2025'))
+    if not _valid(p20, p23, p25) or not p20:
+        return None
+    per_year = (p23 - p20) / (POPULATION['recent'][1] - POPULATION['recent'][0])
+    rate = (p25 / p20) ** (1 / (POPULATION['trend'][1] - POPULATION['trend'][0])) - 1
+    projected = p25 * ((1 + rate) ** YEARS - 1)
+    return dict(perYear=per_year, rate=rate, projected=projected) if per_year > 0 and projected > 0 else None
+
+
 def share_above(counts, edges, threshold):
     """A uniform distribution within each bracket. Missing is distinct from zero."""
     if not counts or len(counts) != len(edges) - 1 or not _valid(*counts) or not sum(counts):
@@ -82,9 +143,17 @@ def _params(changes):
 
 
 def _base(row, p):
-    gross = YEARS * row['built2020'] / NEW_YEARS
-    loss = YEARS * row['units'] * p['lossRate']
-    return dict(gross=gross, loss=loss, baseline=gross - loss)
+    built = row['built2020'] / NEW_YEARS
+    growth = population_growth(row)
+    per_resident = built / growth['perYear'] if growth else None
+    gross = per_resident * growth['projected'] if growth else YEARS * built
+    rate = loss_rate_for(row, p['lossScale'])
+    loss = YEARS * row['units'] * rate
+    return dict(gross=gross, loss=loss, baseline=gross - loss, builtPerYear=built, lossRate=rate,
+                growthMethod='population' if growth else 'pace', homesPerResident=per_resident,
+                residentsPerYear=growth['perYear'] if growth else None,
+                growthRate=growth['rate'] if growth else None,
+                projectedResidents=growth['projected'] if growth else None)
 
 
 def _adu(row, p):
@@ -161,7 +230,9 @@ def backtest(row, params=defaults):
     """Growth rates as fractions. Use the 2014–18 survey's own exposure."""
     if not _valid(row['oldUnits'], row['oldBuilt'], row['units']) or not row['oldUnits']:
         return None
-    predicted = YEARS * (row['oldBuilt'] / OLD_YEARS / row['oldUnits'] - _params(params)['lossRate'])
+    # Checks the building pace and loss rate, not the population step.
+    rate = loss_rate_for(row, _params(params)['lossScale'])
+    predicted = YEARS * (row['oldBuilt'] / OLD_YEARS / row['oldUnits'] - rate)
     actual = (row['units'] - row['oldUnits']) / row['oldUnits']
     return dict(predicted=predicted, actual=actual, error=predicted - actual)
 
@@ -222,7 +293,14 @@ def analyze(rows, params=defaults):
     for scenario in SCENARIOS:
         # Transit is an explicitly partial subtotal, with no imputation for
         # counties outside the observed network. Keep their baseline intact.
-        subset = [r for r in rows if r['stops'] is not None] if scenario == 'tod' else rows
+        # Reforms elsewhere add only counties whose Census inputs support the
+        # estimate. The result reports covered and total counties, never silently.
+        if scenario == 'tod':
+            subset = [r for r in rows if r['stops'] is not None]
+        elif scenario == 'baseline':
+            subset = rows
+        else:
+            subset = [r for r in rows if PARTS[scenario](r, p)[scenario] is not None]
         center = _total(subset, p, scenario) if subset else None
         if center is None:
             results[scenario] = None
@@ -274,7 +352,9 @@ def legacy(row, cap_rate=None):
     county coverage. Absent that historical snapshot, report it as unavailable.
     """
     p = defaults
-    base = _base(row, p)
+    # The original tool: recent building pace and a flat 0.2% yearly loss.
+    gross = YEARS * row['built2020'] / NEW_YEARS
+    base = dict(gross=gross, baseline=gross - YEARS * row['units'] * .002)
     inputs = dict(row, hardCost=constants['legacyHard']['value'])
     f = _fees(inputs, dict(p, capRate=p['capRate'] if cap_rate is None else cap_rate))
     share = f['feasOld']

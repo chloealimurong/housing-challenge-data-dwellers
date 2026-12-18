@@ -23,7 +23,16 @@ export type Source = {
   vintage: string
 }
 export type Results = ReturnType<typeof analyze>
-export type PA = { counties: Area[]; statewide: Area; sources: Source[]; reference: Results }
+export type PA = {
+  counties: Area[]
+  statewide?: Area
+  sources: Source[]
+  reference: Results
+  code?: string
+  name?: string
+  live?: boolean
+  notes?: string[]
+}
 export type Local = { tracts: Area[]; places: Area[]; geometry: FeatureCollection; county: string }
 export const scenarios: Scenario[] = ['baseline', 'adu', 'tod', 'fees']
 export const labels = {

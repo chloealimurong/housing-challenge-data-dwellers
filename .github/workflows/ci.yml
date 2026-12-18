@@ -42,13 +42,39 @@ jobs:
           key: pa-data-${{ hashFiles('dwellers/*_sha256.json') }}
       - name: Validate source hashes and rebuild all geographies
         run: make data
+        env:
+          # Records a digest only for a source missing from the manifest. The
+          # next step fails until that manifest change is committed.
+          DWELLERS_PIN: "1"
+      - name: Keep the rebuilt inputs for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rebuilt-data
+          path: |
+            public/pa.json
+            public/national-costs.json
+            public/national-population.json
+            dwellers/census_sha256.json
+            tests/fixtures/interactive.json
+            README.md
+            docs/*.md
+          if-no-files-found: ignore
       - name: Compare rebuilt inputs before testing the model with numeric tolerances
         run: |
-          git diff --exit-code -- public/pa-counties.json public/pa-context.json
+          git diff --exit-code -- public/pa-counties.json public/pa-context.json public/national-costs.json public/national-population.json dwellers/census_sha256.json
           git show HEAD:public/pa.json | jq -S 'del(.reference)' > "$RUNNER_TEMP/pinned.json"
           jq -S 'del(.reference)' public/pa.json > "$RUNNER_TEMP/rebuilt.json"
           diff -q "$RUNNER_TEMP/pinned.json" "$RUNNER_TEMP/rebuilt.json"
       - name: Test formulas, cross-language agreement, build and browser flows
         run: make test
+      - name: Check the live Census, TIGERweb and transit services for Delaware
+        # Public services can be slow or down, so this never blocks the build.
+        # Add a repository secret named CENSUS_API_KEY to include the keyed check.
+        continue-on-error: true
+        env:
+          LIVE_SERVICES: "1"
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+        run: npx vitest run tests/live-services.test.ts
       - name: Check licenses and package advisories
         run: make check

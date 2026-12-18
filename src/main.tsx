@@ -37,9 +37,9 @@ import {
   type CostMode,
   type Layer,
   type Local,
-  type PA,
   type Results,
 } from './data'
+import type { Dataset } from './national'
 import { Rankings } from './Rankings'
 import { ImpactMap } from './Map'
 import { Assumptions, Detail, Methods, Validation } from './Panels'
@@ -47,7 +47,7 @@ import { Exports } from './Export'
 import './style.css'
 import './rankings.css'
 
-const Live = lazy(() => import('./Live').then((m) => ({ default: m.Live })))
+const StatePicker = lazy(() => import('./Live').then((m) => ({ default: m.StatePicker })))
 const names = {
   baseline: 'Baseline',
   adu: 'Accessory dwelling units',
@@ -217,7 +217,17 @@ function Comparison({
   )
 }
 
-function App({ data }: { data: PA }) {
+function App({
+  data,
+  keyRef,
+  setData,
+  pennsylvania,
+}: {
+  data: Dataset
+  keyRef: { current: string }
+  setData: (d: Dataset) => void
+  pennsylvania: () => void
+}) {
   const [page, setPage] = useState<Page>(
     location.hash === '#counties' || document.documentElement.dataset.start === 'counties'
       ? 'counties'
@@ -244,7 +254,7 @@ function App({ data }: { data: PA }) {
   const active = selected || county
   const results = useMemo(() => (active ? evaluate([active], p) : statewide), [active, p, statewide])
   const customized = Object.keys(p).some((k) => p[k] !== defaults[k]) || mode !== 'team'
-  const title = active?.name ?? 'Pennsylvania'
+  const title = active?.name ?? data.name
   const mapLocal = localNow && !['error', 'cost'].includes(layer)
   const goto = (to: Page) => {
     if (to === 'counties') {
@@ -274,19 +284,24 @@ function App({ data }: { data: PA }) {
     setMode('team')
   }
   useEffect(() => {
+    if (data.live) {
+      setShape(data.shape ?? null)
+      setContext(null)
+      return
+    }
     loadJSON<FeatureCollection>('pa-counties.json')
       .then(setShape)
       .catch(() => setShape(null))
     loadJSON<FeatureCollection>('pa-context.json')
       .then(setContext)
       .catch(() => setContext(null))
-  }, [])
+  }, [data])
   useEffect(() => {
     setLocal(null)
     setOffline(false)
     if (!county) return
     const request = new AbortController()
-    localData(county, request.signal)
+    ;(data.local ? data.local(county, request.signal) : localData(county, request.signal))
       .then((d) => {
         if (!request.signal.aborted) setLocal(d)
       })
@@ -294,7 +309,7 @@ function App({ data }: { data: PA }) {
         if (!request.signal.aborted) setOffline(true)
       })
     return () => request.abort()
-  }, [county])
+  }, [county, data])
   const showMap = page === 'explore'
   const stateResult = statewide[s]
   return (
@@ -327,6 +342,7 @@ function App({ data }: { data: PA }) {
       <main className="shell">
         {page === 'counties' ? (
           <Rankings
+            place={data.name}
             rows={rows}
             results={statewide}
             p={p}
@@ -351,8 +367,8 @@ function App({ data }: { data: PA }) {
               <div>
                 <h1>Housing policy explorer</h1>
                 <div className="subline">
-                  <button onClick={() => open('live')} title="Explore live Census geographies">
-                    <MapPin /> Pennsylvania <ChevronDown size={14} />
+                  <button onClick={() => open('live')} title="Choose any state">
+                    <MapPin /> {data.name} <ChevronDown size={14} />
                   </button>
                   <span />
                   <CalendarDays /> 5-year outlook <span />
@@ -372,7 +388,7 @@ function App({ data }: { data: PA }) {
                     value={countyId}
                     onChange={(e) => focus(rows.find((r) => r.fips === e.target.value) ?? null)}
                   >
-                    <option value="">All 67 counties</option>
+                    <option value="">All {rows.length} counties</option>
                     {rows.map((r) => (
                       <option key={r.fips} value={r.fips}>
                         {r.name}
@@ -404,12 +420,14 @@ function App({ data }: { data: PA }) {
               <div className="banner">
                 <span>
                   <button className="link" onClick={() => focus(null)}>
-                    Pennsylvania
+                    {data.name}
                   </button>{' '}
                   <ChevronRight />
                   {county.name}{' '}
                   {offline
-                    ? ' · Local data unavailable. Run make data to rebuild.'
+                    ? data.live
+                      ? ' · Local Census data unavailable. Check your connection and retry.'
+                      : ' · Local data unavailable. Run make data to rebuild.'
                     : !localNow
                       ? ' · Loading local data…'
                       : ''}
@@ -471,6 +489,28 @@ function App({ data }: { data: PA }) {
                 </button>
               </p>
             )}
+            {data.notes?.map((note) => (
+              <p className="notice" key={note}>
+                {note}
+              </p>
+            ))}
+            {!data.live && !county && (
+              <div className="invite">
+                <span>
+                  Showing Pennsylvania, the saved example that needs no key. Enter a free Census API key to run
+                  every scenario, map, ranking and PDF brief for your own state.
+                </span>{' '}
+                <button className="btn primary" onClick={() => open('live')}>
+                  <MapPin /> Choose your state
+                </button>
+              </div>
+            )}
+            {data.live && !county && (
+              <p className="notice">
+                Live Census estimates for {data.name}. Pennsylvania is the saved, tested benchmark; live
+                results can change when Census revises a release.
+              </p>
+            )}
             <div className="dashboard">
               <Comparison
                 results={results}
@@ -492,7 +532,7 @@ function App({ data }: { data: PA }) {
                 selected={selected}
                 county={county}
                 tracts={!!mapLocal}
-                title={mapLocal ? county!.name : 'Pennsylvania'}
+                title={mapLocal ? county!.name : data.name}
               />
             </div>
             {mapLocal && (
@@ -535,7 +575,7 @@ function App({ data }: { data: PA }) {
         <span>Data Dwellers · Housing Data and Technology Innovation Challenge</span>
         <div className="flex gap-5">
           <button onClick={() => open('live')}>
-            <Radio /> Live Census
+            <Radio /> Any state
           </button>
           <button onClick={() => goto('methods')}>
             Sources &amp; limitations <ArrowUpRight />
@@ -549,7 +589,7 @@ function App({ data }: { data: PA }) {
               inputs: 'Adjust assumptions',
               download: 'Export report',
               help: 'Reading the comparison',
-              live: 'Live Census explorer',
+              live: 'Choose a state',
             }[modal]
           }
           close={() => open(null)}
@@ -579,16 +619,29 @@ function App({ data }: { data: PA }) {
               state={statewide}
               results={results}
               map={showMap || page === 'counties'}
+              shape={shape}
             />
           ) : modal === 'live' ? (
             <Suspense fallback={<p>Loading…</p>}>
-              <Live />
+              <StatePicker
+                current={data.code}
+                keyRef={keyRef}
+                load={(d) => {
+                  open(null)
+                  setData(d)
+                }}
+                pennsylvania={() => {
+                  open(null)
+                  pennsylvania()
+                }}
+              />
             </Suspense>
           ) : (
             <div className="prose">
               <h3>Read each row as a separate choice</h3>
               <p>
-                The baseline projects five years of recent construction minus losses. The other rows add the
+                The baseline projects five years of new homes, scaled to Census population estimates where
+                residents grew, minus American Housing Survey losses. The other rows add the
                 estimated effect of one policy. Adding policies together could count the same home twice.
               </p>
               <h3>Dots and bands</h3>
@@ -598,7 +651,7 @@ function App({ data }: { data: PA }) {
               </p>
               <h3>Comparing areas</h3>
               <p>
-                County results sum to Pennsylvania before rounding. The transit estimate adds effects only
+                County results sum to {data.name} before rounding. The transit estimate adds effects only
                 where the source has records. A dash means evidence is missing. Explore a row to inspect its
                 calculations and assumptions.
               </p>
@@ -626,11 +679,19 @@ function App({ data }: { data: PA }) {
     </>
   )
 }
+function Root({ snapshot }: { snapshot: Dataset }) {
+  const [data, setData] = useState<Dataset>(snapshot)
+  const keyRef = useRef('')
+  useEffect(() => {
+    document.title = data.name + ' Housing Policy Explorer | Data Dwellers'
+  }, [data])
+  return <App key={data.code} data={data} keyRef={keyRef} setData={setData} pennsylvania={() => setData(snapshot)} />
+}
 const root = createRoot(document.getElementById('root')!)
-loadJSON<PA>('pa.json')
-  .then((data) => {
-    if (data.counties?.length !== 67) throw Error('Incomplete snapshot')
-    root.render(<App data={data} />)
+loadJSON<Omit<Dataset, 'code' | 'name' | 'live'>>('pa.json')
+  .then((pa) => {
+    if (pa.counties?.length !== 67) throw Error('Incomplete snapshot')
+    root.render(<Root snapshot={{ ...pa, code: '42', name: 'Pennsylvania', live: false }} />)
   })
   .catch(() =>
     root.render(

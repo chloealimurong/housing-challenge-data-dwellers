@@ -5,8 +5,8 @@ Follow the recorded path in the offline explorer, starting with default inputs. 
 | Step | Action | Caption |
 | --- | --- | --- |
 | 1 | Open the Pennsylvania explorer. | Which reform could add the most homes in Pennsylvania over five years? And which assumptions could change the answer? |
-| 2 | Select Baseline. | Under current rules, recent construction minus estimated losses yields 47,838 net new homes. Varying losses gives a range of 18,939 to 76,736. |
-| 3 | Switch to Above baseline. Select transit density. | Transit density leads with 10,593 additional homes. Halving development fees adds 2,532. Accessory dwelling units add 1,790. Each reform stands alone. |
+| 2 | Select Baseline. | Under current rules, new construction minus estimated losses yields <!--pa:baseline.net-->+30,786<!--/pa--> net new homes. Varying losses gives a range of <!--pa:baseline.low-->-6,639<!--/pa--> to <!--pa:baseline.high-->68,210<!--/pa-->. |
+| 3 | Switch to Above baseline. Select transit density. | Transit density leads with 10,593 additional homes. Halving development fees adds <!--pa:fees.delta-->+2,532<!--/pa-->. Accessory dwelling units add 1,790. Each reform stands alone. |
 | 4 | Open the comparison guide. | The dots mark estimates. Each band varies one input while holding the others fixed. Policy ranges hold the baseline still. |
 | 5 | Open the county table. | Philadelphia contributes 8,138 of the 10,593 modeled transit gains. That makes one county responsible for about 77% of the result. |
 | 6 | Select Philadelphia County. | Explore 408 tracts while keeping Pennsylvania’s total in view. Hatching flags missing inputs. Local estimates cannot identify buildable parcels. |

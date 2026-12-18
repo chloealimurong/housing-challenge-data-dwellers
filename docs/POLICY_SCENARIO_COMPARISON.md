@@ -12,10 +12,10 @@ The baseline extends recent construction under current rules and subtracts losse
 
 | Scenario | Additional homes over baseline | Total net change | Confidence in the size of the effect |
 | --- | --- | --- | --- |
-| 1. More density near major transit | +10,593 · range 4,300–21,185 | +58,430 | Low. Actual lot proximity and redevelopment are uncertain. |
-| 2. Halve development fees | +2,532 · range 973–4,088 | +50,370 | Low. Existing rents and permit valuations stand in for new projects. |
-| 3. Accessory dwelling units (ADUs) | +1,790 · range 378–9,588 | +49,628 | Low. Build costs, lot space and participation are uncertain. |
-| Current rules | Reference | +47,838 · range 18,939–76,736 | Low. The historical check missed substantial growth. |
+| 1. More density near major transit | <!--pa:tod.delta-->+10,593<!--/pa--> · range <!--pa:tod.deltaLow-->4,300<!--/pa-->–<!--pa:tod.deltaHigh-->21,185<!--/pa--> | <!--pa:tod.net-->+41,378<!--/pa--> | Low. Actual lot proximity and redevelopment are uncertain. |
+| 2. Halve development fees | <!--pa:fees.delta-->+2,532<!--/pa--> · range <!--pa:fees.deltaLow-->973<!--/pa-->–<!--pa:fees.deltaHigh-->4,088<!--/pa--> | <!--pa:fees.net-->+33,318<!--/pa--> | Low. Existing rents and permit valuations stand in for new projects. |
+| 3. Accessory dwelling units (ADUs) | <!--pa:adu.delta-->+1,790<!--/pa--> · range <!--pa:adu.deltaLow-->378<!--/pa-->–<!--pa:adu.deltaHigh-->9,588<!--/pa--> | <!--pa:adu.net-->+32,576<!--/pa--> | Low. Build costs, lot space and participation are uncertain. |
+| Current rules | Reference | <!--pa:baseline.net-->+30,786<!--/pa--> · range <!--pa:baseline.low-->-6,639<!--/pa--> to <!--pa:baseline.high-->68,210<!--/pa--> | Low. The historical check missed substantial growth. |
 
 Each range changes one input at a time. A policy range holds the baseline fixed. A baseline range changes only the loss assumption. These are sensitivity tests. They assign no probability to any result. We round after summing counties, so displayed figures can differ by one home.
 

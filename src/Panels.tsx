@@ -169,9 +169,13 @@ export function Assumptions({
                 {item.status} · {fixed ? 'Fixed benchmark' : 'Why this setting?'}
               </summary>
               <p>{item.note}</p>
-              <a href={item.source} target="_blank" rel="noreferrer">
-                Source or original model <ArrowUpRight />
-              </a>
+              {item.source ? (
+                <a href={item.source} target="_blank" rel="noreferrer">
+                  Source <ArrowUpRight />
+                </a>
+              ) : (
+                <p className="muted">No published source. This is the team’s judgment.</p>
+              )}
             </details>
           </div>
         )
@@ -241,9 +245,11 @@ function Drivers({ s, result, results }: { s: Scenario; result: Result; results:
             <p>
               {paramValue(d.key, v.low)} gives {n(d.low)} homes. {paramValue(d.key, v.high)} gives {n(d.high)}
               .{' '}
-              <a href={v.source} target="_blank" rel="noreferrer">
-                Source <ExternalLink />
-              </a>
+              {v.source && (
+                <a href={v.source} target="_blank" rel="noreferrer">
+                  Source <ExternalLink />
+                </a>
+              )}
             </p>
           </details>
         )
@@ -461,14 +467,30 @@ export function Detail({
             </>
           ) : (
             <>
-              <h3>Project the recent pace</h3>
+              <h3>Building, residents and losses</h3>
               {step('Housing stock in ACS 2019–23', n(sum(rows, (a) => a.units)))}
               {step('Built in 2020 or later', n(sum(rows, (a) => a.built2020)))}
               {step('Average exposure', '1.6 years')}
-              {step('Yearly loss rate', pct(p.lossRate))}
+              {single && one.growthMethod === 'population' ? (
+                <>
+                  {step('Homes built per added resident', one.homesPerResident!.toFixed(2))}
+                  {step('Residents added in five years', n(one.projectedResidents!))}
+                </>
+              ) : single ? (
+                step('Growth method', 'Recent building pace')
+              ) : (
+                step(
+                  'Counties using population growth',
+                  details.filter((d) => d.growthMethod === 'population').length + ' of ' + rows.length,
+                )
+              )}
+              {step('Yearly loss rate', pct(total('loss') / 5 / Math.max(1, sum(rows, (a) => a.units)), 2))}
               <p>
-                Divide recent builds by 1.6 years to estimate a yearly pace, subtract annual losses and
-                multiply by five.
+                Homes built per added resident come from recent building (divided by 1.6 years) and Census
+                estimates of residents added from 2020 to 2023. They are applied to the residents Census
+                estimates suggest will be added in five years. Where population fell, the model keeps the
+                recent building pace. Losses use the American Housing Survey rate for the Census region,
+                adjusted for the age and type of homes here.
               </p>
             </>
           )}
@@ -521,7 +543,8 @@ export function Validation({ rows, p, select }: { rows: Area[]; p: Params; selec
   const values = rows
     .flatMap((r) => {
       const v = backtest(r, p)
-      return v ? [{ r, ...v, kind: r.ruralShare >= 0.5 ? 'Rural' : 'Urban' }] : []
+      // Areas without a 2020 county match (Connecticut planning regions) have no rural share.
+      return v && Number.isFinite(r.ruralShare) ? [{ r, ...v, kind: r.ruralShare >= 0.5 ? 'Rural' : 'Urban' }] : []
     })
     .sort((a, b) => Math.abs(b.error) - Math.abs(a.error))
   return (
@@ -529,8 +552,8 @@ export function Validation({ rows, p, select }: { rows: Area[]; p: Params; selec
       <h1>Baseline check</h1>
       <p>
         Using the 2014–18 ACS, how close did the model come to the 2019–23 housing stock? This checks the
-        baseline only. A positive error means projected growth was too high. The annual loss assumption is{' '}
-        {pct(p.lossRate)}.
+        building pace and loss rate only. A positive error means projected growth was too high. Losses use the
+        American Housing Survey regional rate, adjusted for each county's homes{p.lossScale === 1 ? '' : ', times ' + p.lossScale}.
       </p>
       <div className="grid md:grid-cols-2 gap-4">
         {['Rural', 'Urban'].map((k) => {
@@ -620,16 +643,26 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
       <h1>Data &amp; methods</h1>
       <p>
         Five-year net housing stock change is construction minus losses, plus one policy’s incremental gain.
-        Each statewide result adds unrounded county estimates. Treat the scenarios as comparisons under stated
+        Construction follows recent building per added resident, applied to Census population estimates, or
+        the recent building pace where population fell. Losses use the American Housing Survey rate for the
+        county’s Census region, adjusted for the age and type of its homes. Each statewide result adds unrounded county estimates. Treat the scenarios as comparisons under stated
         assumptions, not forecasts.
       </p>
       <section className="panel pad">
-        <h2>Evidence in Pennsylvania</h2>
-        <p>
-          All 67 counties have ACS inputs. The saved snapshot works without an account. Local views use the
-          same ACS vintage, with county cost proxies. Small areas with insufficient inputs are marked
-          unavailable.
-        </p>
+        <h2>Evidence in {data.name ?? 'Pennsylvania'}</h2>
+        {data.live ? (
+          <p>
+            Requested live with your Census key: {rows.length} counties from the 2019–23 ACS, the 2014–18 ACS
+            check and 2020 Census rural shares. Permit costs come from the pinned national table built with
+            the Pennsylvania rule. Pennsylvania remains the saved, tested benchmark.
+          </p>
+        ) : (
+          <p>
+            All 67 counties have ACS inputs. The saved snapshot works without an account. Local views use the
+            same ACS vintage, with county cost proxies. Small areas with insufficient inputs are marked
+            unavailable.
+          </p>
+        )}
         <div className="fact">
           <span>Local multifamily cost estimates</span>
           <b>{rows.filter((r) => r.costSource === 'multifamily').length} counties</b>
@@ -639,8 +672,8 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
           <b>{rows.filter((r) => r.costSource === 'all').length} counties</b>
         </div>
         <div className="fact">
-          <span>State permit estimate instead</span>
-          <b>{rows.filter((r) => r.costSource === 'state').length} county</b>
+          <span>State or national permit estimate instead</span>
+          <b>{rows.filter((r) => r.costSource === 'state' || r.costSource === 'national').length} counties</b>
         </div>
         <p>
           The fallback counties represent{' '}
@@ -649,9 +682,10 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
               sum(rows, (r) => r.bpsUnits),
             1,
           )}{' '}
-          of permitted units. In Carbon County, 17 multifamily units fall below the 20-unit rule. Try the
-          other cost settings to check the effect. Permit values approximate costs and use nominal dollars
-          across years.
+          of permitted units.{' '}
+          {data.live ? '' : 'In Carbon County, 17 multifamily units fall below the 20-unit rule. '}Try the other
+          cost settings to check the effect. Permit values approximate costs and use nominal dollars across
+          years.
         </p>
         <div className="fact">
           <span>Counties with transit records</span>
@@ -667,12 +701,14 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
         </div>
         <p>
           Major stations serve rail, subway or light rail. Count stations once within a feed and group nearby
-          records within 80 m. Bus stops do not qualify. With no feed we withhold the county effect. Existing
-          service may be missing. The statewide transit result adds only measured coverage to the full
-          baseline.
+          records within 80 m. Bus stops do not qualify.{' '}
+          {data.live
+            ? 'Outside Pennsylvania we request rail records only, so a county without a rail record counts as zero stations. Missing feeds understate the effect.'
+            : 'With no feed we withhold the county effect. Existing service may be missing.'}{' '}
+          The statewide transit result adds only measured coverage to the full baseline.
         </p>
         <button className="btn" onClick={live}>
-          Explore live Census data <ArrowUpRight />
+          Choose another state <ArrowUpRight />
         </button>
       </section>
       <section className="panel pad">
@@ -686,9 +722,15 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
               .filter(([, v]) => v.scope === s)
               .map(([k, v]) => (
                 <div className="source" key={k}>
-                  <a target="_blank" rel="noreferrer" href={v.source}>
-                    {v.label} · {paramValue(k, defaults[k])} <ExternalLink />
-                  </a>{' '}
+                  {v.source ? (
+                    <a target="_blank" rel="noreferrer" href={v.source}>
+                      {v.label} · {paramValue(k, defaults[k])} <ExternalLink />
+                    </a>
+                  ) : (
+                    <b>
+                      {v.label} · {paramValue(k, defaults[k])}
+                    </b>
+                  )}{' '}
                   <small>{v.status}</small>
                   <p>{v.note}</p>
                 </div>
@@ -699,9 +741,15 @@ export function Methods({ data, live }: { data: PA; live: () => void }) {
           <summary>Fixed rules and approximations</summary>
           {Object.values(constants).map((v) => (
             <div className="source" key={v.label}>
-              <a href={v.source} target="_blank" rel="noreferrer">
-                {v.label} · {v.value} {v.unit} <ExternalLink />
-              </a>
+              {v.source ? (
+                <a href={v.source} target="_blank" rel="noreferrer">
+                  {v.label} · {v.value} {v.unit} <ExternalLink />
+                </a>
+              ) : (
+                <b>
+                  {v.label} · {v.value} {v.unit}
+                </b>
+              )}
               <p>{v.note}</p>
             </div>
           ))}

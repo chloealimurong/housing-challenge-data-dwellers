@@ -916,7 +916,8 @@ details svg {
   text-align: right;
 }
 .banner,
-.notice {
+.notice,
+.invite {
   margin: 0 0 16px;
   border: 1px solid #c7dfd9;
   background: #edf8f3;
@@ -933,6 +934,10 @@ details svg {
 }
 .banner select {
   max-width: 240px;
+}
+.invite {
+  display: flex;
+  align-items: center;
 }
 .notice {
   background: #fff8ed;

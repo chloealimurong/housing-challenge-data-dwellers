@@ -11,7 +11,7 @@ cases = []
 for fips, params in [
     (['42101'], {}),
     (['42021'], {}),  # A local maximum inside the fee sweep, away from endpoints.
-    (['42025', '42023', '42101'], {'rate': 0, 'subsidy': 25000, 'lossRate': .001,
+    (['42025', '42023', '42101'], {'rate': 0, 'subsidy': 25000, 'lossScale': .5,
                                    'todMiles': 1, 'capRate': .052, 'rentalPoolScale': .75}),
     (['42023'], {'subsidy': 500000, 'feeCut': 0, 'uptake': 0, 'todExtra': 0}),
 ]:

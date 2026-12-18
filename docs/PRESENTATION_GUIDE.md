@@ -11,7 +11,7 @@ Use the 11-slide **Data-Dwellers.pdf** and the Pennsylvania explorer. Allow 15 m
 ## Set up before presenting
 
 - Open the deck and the explorer in adjacent windows. Keep the saved Pennsylvania snapshot available. The statewide comparison requires no account or API key.
-- Choose **All 67 counties**. If **Custom assumptions** appears, use **Reset all assumptions**. Confirm the baseline reads **+47,838** under **Net new homes**.
+- Choose **All 67 counties**. If **Custom assumptions** appears, use **Reset all assumptions**. Confirm the baseline reads **<!--pa:baseline.net-->+30,786<!--/pa-->** under **Net new homes**.
 - Rehearse the two changes on slide 9. Reset afterward. Keep the [policy comparison](POLICY_SCENARIO_COMPARISON.md) open for exact values.
 - Use the county list if selecting a small county on the map is awkward. If the live view fails, slide 3 shows the explorer and slide 9 preserves the experiment.
 
@@ -36,7 +36,7 @@ Use the 11-slide **Data-Dwellers.pdf** and the Pennsylvania explorer. Allow 15 m
 | Elapsed time | Action and talking point |
 | --- | --- |
 | 0:00–1:30 | **Slides 1–2.** Ask the opening question. Give the result immediately. Explain that the three reforms change different decisions about land, rental project costs and homeowner financing. |
-| 1:30–3:00 | **Slide 3, then Explorer.** Select **Transit-oriented density**. Under **Net new homes**, show 58,430 total net homes. Switch to **Above baseline** to isolate the 10,593 extra homes. Round only after summing the county estimates. |
+| 1:30–3:00 | **Slide 3, then Explorer.** Select **Transit-oriented density**. Under **Net new homes**, show <!--pa:tod.net-->+41,378<!--/pa--> total net homes. Switch to **Above baseline** to isolate the 10,593 extra homes. Round only after summing the county estimates. |
 | 3:00–4:15 | **Slide 4.** Explain why recent construction and estimated losses both matter. The 2019–23 survey pools interviews over several years. It captures about 1.6 years of construction since 2020 on average. |
 | 4:15–6:15 | **Slide 5 and Explorer.** Choose **Philadelphia County**. Show its transit gain and the calculation under **Inside the model**. Return to **All 67 counties**. Half a mile approximates walking distance. The model estimates nearby lots from station counts and land area. |
 | 6:15–8:15 | **Slides 6–8.** Walk through Philadelphia’s fee calculation and the statewide ADU calculation. Give one reason to question each estimate. Existing rents can differ from rents in new buildings. Owners may already have debts. |
