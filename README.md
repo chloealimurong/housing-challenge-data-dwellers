@@ -1,57 +1,85 @@
-<!--
-==============================================================================
-HOW TO USE THIS TEMPLATE (delete this comment block once you've read it)
+# Data Dwellers Scenario Tool
 
-1. Click "Use this template" on GitHub to create your own PUBLIC repository.
-2. Read docs/REPO_SETUP_GUIDE.md and turn on the repository security settings (secret scanning, push protection, code scanning). These are settings, not files, so the template cannot enable them for you.
-3. Replace every [bracketed placeholder] below with your project's details.
-4. Fill in the "Command contract" so anyone can set up, run, and test your tool with the exact commands you list.
-5. Work through SUBMISSION_CHECKLIST.md before you submit.
+How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick estimate for any US state, county, or city/town.
 
-This template is language-agnostic. Use Python, JavaScript, Go, R, or anything else. The files here are configuration and documentation only; nothing forces a particular language or framework on you.
-==============================================================================
--->
+**Live tool:** [add link]
+**Team:** Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano
 
-# [Project name]
+## What it does
 
-[One or two sentences: what your tool does and who it is for. Example: "A state-level simulator that estimates how many additional homes a set of pro-housing reforms could unlock in [state], with a county-level breakdown."]
+Pick a place and a policy. The tool shows net new homes over five years, compares the scenarios, and maps the results by county or census tract.
 
-## What this tool does
+| Scenario | The question it asks |
+| --- | --- |
+| Baseline | What if building and losses continue at their recent pace? |
+| ADUs | What if owners who can afford it add a small second home? |
+| Transit-oriented density | What if lots near transit could hold more homes? |
+| 50% fee cut | What if developers paid half the usual fees? |
 
-[Short description of the tool, the state(s) it covers, and the benchmark policy scenarios it addresses. List which of the five benchmark scenarios you implemented (at least three are required).]
+Every assumption can be changed. Blue boxes are yours to set. Yellow notes come from public data.
 
-## Command contract
+## Run it on your computer
 
-Fill in the exact commands a stranger would run. These three commands are what reviewers use to reproduce your tool, so they must work from a clean checkout. Use whatever tooling you like (Make, npm scripts, a justfile, shell scripts, or plain commands) — only the documented commands matter.
+You need a free [Census API key](https://api.census.gov/data/key_signup.html) and an internet connection.
 
-| Step  | Command                     | Notes |
-| ----- | --------------------------- | ----- |
-| Setup | `[e.g., pip install -r requirements.txt]` | Installs dependencies |
-| Run   | `[e.g., python app.py]`     | Starts the tool |
-| Test  | `[e.g., pytest]`            | Runs the automated tests |
+1. Download or clone this repository.
+2. Open a terminal in the project folder and start a local server:
 
-If there any assumptions on the environment required to run these commands, list them explicitly. Submissions with complicated build processes should provide a Dockerfile as a convenience.
+   ```
+   python3 -m http.server 8000
+   ```
 
-If your tool needs environment variables, copy `.env.example` to `.env` and fill in the values before running.
+3. Go to `https://chloealimurong.github.io/housing-challenge-data-dwellers/` and paste your key.
 
-## Data
+Opening `index.html` by double-clicking won't load the files in `data/`, so use the server. Your key is saved only in your browser and is sent only to the Census API. Don't add it to the code.
 
-[How to obtain the data your tool uses. Do not commit raw or large data — see data/README.md. Point to the datasets and describe any download or preparation steps. Full provenance goes in docs/DATA_PROVENANCE.md.]
+## How to use it
 
-## Documentation
+1. Choose a state, then a county or city if you want one.
+2. Choose a policy scenario and any policy options.
+3. Check the assumptions in step 5 and change any you disagree with.
+4. Read the result, then see "What moves the result most?"
+5. Click a county on the map to see its census tracts.
 
-- [Model & Assumptions Overview](docs/MODEL_AND_ASSUMPTIONS.md) — how the tool works and what it assumes
-- [Policy Scenario Comparison](docs/POLICY_SCENARIO_COMPARISON.md) — scenario ranking and drivers
-- [Data Provenance](docs/DATA_PROVENANCE.md) — sources, licenses, and cleaning steps
-- [Disclosures](docs/DISCLOSURES.md) — AI tools, pretrained models, and external services
-- [Presentation Guide](docs/PRESENTATION_GUIDE.md) — slide deck and demo video guidance
+"How it works" at the top of the page replays the tutorial.
+
+## Where the data comes from
+
+| Data | Source | How it loads |
+| --- | --- | --- |
+| Homes, rents, incomes, home values | American Community Survey, 2019–2023 | Live |
+| Homes lost | American Housing Survey, 2015–2017 | Typed into `main.js` |
+| Homes completed, construction prices | FRED, St. Louis Fed | `data/fred.json` |
+| Apartment permit values | Census Building Permits Survey, 2021–2025 | `data/bps_hard_cost.json` |
+| Transit stops | National Transit Map, US DOT | Live |
+| Rural and urban counties | 2020 Census | Live |
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page and its styles |
+| `main.js` | Data loading, models, map and tutorial |
+| `data/fred.json` | Saved FRED numbers |
+| `data/bps_hard_cost.json` | Saved permit values |
+| `R/fred.R` | Refreshes the FRED file |
+| `R/bps_hard_cost.R` | Made the current permit file |
+| `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
+| `MODEL_AND_ASSUMPTIONS.md` | How the model works, its assumptions and limits |
+| `DATA_PROVENANCE.md` | Data sources and licenses |
+
+The R scripts need the `jsonlite` package. Run them from the project folder, for example `Rscript R/fred.R`.
+
+The page is plain HTML, CSS and JavaScript. It uses [D3](https://d3js.org/) and TopoJSON, with nothing to install.
+
+## What to keep in mind
+
+- **These are rough estimates, not forecasts.** Use them to compare policies, not to set a budget or judge a single property.
+- **Only the baseline is checked against real results.** The policy scenarios are not.
+- **The ADU scenario may be too high.** It does not count the owner's current mortgage payment when testing what they can afford.
+- **The fee scenario may be too high.** It tests apartment projects but applies the effect to all new homes.
+- **Small places and tracts have wide survey error.**
+
+See [MODEL_AND_ASSUMPTIONS.md](MODEL_AND_ASSUMPTIONS.md) for the full list.
 
 ## License
-
-This project is licensed under the **Apache License 2.0** (see [LICENSE](LICENSE)), the challenge's recommended default because its express patent grant is the safest choice for tools that may later be adopted or integrated downstream.
-
-The challenge also permits **MIT**, **BSD 3-Clause**, and **BSD 2-Clause**. If you choose one of these instead, replace the LICENSE file with the full text of your chosen license and update this section. Copyleft licenses (GPL, AGPL, LGPL, MPL, EUPL) and public-domain dedications (CC0, the Unlicense) are **not** permitted for submission code. Your dependencies must also be permissively licensed — see docs/DISCLOSURES.md.
-
-## Team
-
-[List team members. All contributors must agree to the license and the challenge's [Official Rules](https://housingchallenge.turnout.rocks/rules.html).]
