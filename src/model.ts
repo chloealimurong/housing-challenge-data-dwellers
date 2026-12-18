@@ -4,7 +4,7 @@ import config from '../assumptions.json'
 
 export type Scenario = 'baseline' | 'adu' | 'tod' | 'fees'
 export type Params = Record<string, number>
-export type Spec = typeof config.specs.lossRate
+export type Spec = typeof config.specs.lossScale
 export type Row = {
   fips: string; name: string; units: number; built2020: number
   p25: number; p50: number; p75: number; ownUnits: number; withMort: number
@@ -14,6 +14,12 @@ export type Row = {
   areaKm2: number; oldUnits: number; oldBuilt: number; ruralShare: number
   bpsUnits?: number; bpsMultifamily?: number; bpsMultifamilyCost?: number | null
   bpsStateCost?: number; bpsAllCost?: number | null
+  // Loss-proneness of this county's mix of home ages and types, relative to
+  // its Census region (1 = the region's mix). Missing means 1.
+  lossRisk?: number | null
+  ageMix?: number[] | null; typeMix?: number[] | null
+  // Census population estimates (July 1). Missing means the building-pace method.
+  pop2020?: number | null; pop2023?: number | null; pop2025?: number | null
 }
 export type Driver = { key: string; low: number; high: number }
 export type Result = {
@@ -37,6 +43,57 @@ export function exposure(end: number, since: number) {
 const recent = exposure(2023, 2020)
 const previous = exposure(2018, 2014)
 const valid = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0
+
+// American Housing Survey losses (HUD CINCH 2015-2017), shared with Python.
+export const losses = config.losses
+export type Region = keyof typeof losses.regions
+export function regionOf(fips: string): Region | null {
+  for (const [name, r] of Object.entries(losses.regions)) if (r.states.includes(fips.slice(0, 2))) return name as Region
+  return null
+}
+// Net yearly loss: permanent losses minus homes added back in other ways.
+export function regionalRate(region: Region | null) {
+  const r = region ? losses.regions[region] : Object.values(losses.regions).reduce((t, x) =>
+    ({ ...t, stock: t.stock + x.stock, lost: t.lost + x.lost, addedBack: t.addedBack + x.addedBack }),
+    { states: [] as string[], stock: 0, lost: 0, addedBack: 0 })
+  return (r.lost - r.addedBack) / r.stock / losses.years
+}
+const yearly = (rows: { stock: number; lost: number }[]) => rows.map(r => r.lost / r.stock / losses.years)
+const ageRates = yearly(losses.age), typeRates = yearly(losses.type)
+// ACS B25034_002.._011 (newest first) and B25024_002.._011, grouped like the AHS rows.
+export function lossMix(age: number[], type: number[]) {
+  if (age?.length !== 10 || type?.length !== 10 || ![...age, ...type].every(valid)) return null
+  const sum = (x: number[]) => x.reduce((a, b) => a + b, 0)
+  return { age: [age[0] + age[1], ...age.slice(2)], type: [type[0], type[1], sum(type.slice(2, 8)), type[8] + type[9]] }
+}
+function score(counts: number[], rates: number[]) {
+  const n = counts.reduce((a, b) => a + b, 0)
+  return n ? counts.reduce((t, c, i) => t + c * rates[i], 0) / n : null
+}
+// Age and type are treated as independent, as in Chloe's tool.
+export function riskScore(mix: { age: number[]; type: number[] } | null) {
+  if (!mix) return null
+  const a = score(mix.age, ageRates), t = score(mix.type, typeRates)
+  return a === null || t === null ? null : a * t
+}
+export function relativeRisk(county: ReturnType<typeof lossMix>, region: ReturnType<typeof lossMix>) {
+  const c = riskScore(county), r = riskScore(region)
+  return c === null || !r ? null : c / r
+}
+export function lossRateFor(r: Pick<Row, 'fips' | 'lossRisk'>, scale = 1) {
+  return regionalRate(regionOf(r.fips)) * (valid(r.lossRisk) ? r.lossRisk : 1) * scale
+}
+
+// Population-based growth. Null where either period lost residents, so the
+// county keeps the building-pace method (Gabriel, Dec 18).
+const pop = config.population
+export function populationGrowth(r: Pick<Row, 'pop2020' | 'pop2023' | 'pop2025'>) {
+  if (![r.pop2020, r.pop2023, r.pop2025].every(valid) || !r.pop2020) return null
+  const perYear = (r.pop2023! - r.pop2020!) / (pop.recent[1] - pop.recent[0])
+  const rate = (r.pop2025! / r.pop2020!) ** (1 / (pop.trend[1] - pop.trend[0])) - 1
+  const projected = r.pop2025! * ((1 + rate) ** years - 1)
+  return perYear > 0 && projected > 0 ? { perYear, rate, projected } : null
+}
 
 export function shareAbove(counts: number[], edges: number[], threshold: number) {
   if (counts?.length !== edges.length - 1) return null
@@ -91,9 +148,16 @@ function parameters(changes: Params) {
 }
 
 function base(r: Row, p: Params) {
-  const gross = years * r.built2020 / recent
-  const loss = years * r.units * p.lossRate
-  return { gross, loss, baseline: gross - loss }
+  const builtPerYear = r.built2020 / recent
+  const growth = populationGrowth(r)
+  const homesPerResident = growth ? builtPerYear / growth.perYear : null
+  const gross = growth ? homesPerResident! * growth.projected : years * builtPerYear
+  const lossRate = lossRateFor(r, p.lossScale)
+  const loss = years * r.units * lossRate
+  return { gross, loss, baseline: gross - loss, builtPerYear, lossRate,
+    growthMethod: growth ? 'population' as const : 'pace' as const, homesPerResident,
+    residentsPerYear: growth?.perYear ?? null, growthRate: growth?.rate ?? null,
+    projectedResidents: growth?.projected ?? null }
 }
 
 function accessory(r: Row, p: Params) {
@@ -147,7 +211,9 @@ export function breakdown(row: Row, params: Params = defaults) {
 
 export function backtest(r: Row, params: Params = defaults) {
   if (![r.oldUnits, r.oldBuilt, r.units].every(valid) || !r.oldUnits) return null
-  const predicted = years * (r.oldBuilt / previous / r.oldUnits - parameters(params).lossRate)
+  // Checks the building pace and loss rate. Population estimates for the
+  // 2014-18 period are not part of this snapshot.
+  const predicted = years * (r.oldBuilt / previous / r.oldUnits - lossRateFor(r, parameters(params).lossScale))
   const actual = (r.units - r.oldUnits) / r.oldUnits
   return { predicted, actual, error: predicted - actual }
 }

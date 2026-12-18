@@ -13,12 +13,15 @@ The dates refer to the inputs used to build this snapshot. Each provider retains
 | Census Bureau [historical ACS tables](https://www2.census.gov/programs-surveys/acs/summary_file/2018/prototype/5YRData/) | 2014–2018 five-year estimates | 2026-12-12 | U.S. federal public domain | Public |
 | Census Bureau [urban and rural county counts](https://www2.census.gov/geo/docs/reference/ua/2020_UA_COUNTY.xlsx) | 2020 Census, September 2023 update | 2026-12-12 | U.S. federal public domain | Public |
 | Census Bureau [Building Permits Survey county files](https://www2.census.gov/econ/bps/County/) | Annual 2021–2025 | 2026-12-12 | U.S. federal public domain | Public |
+| Census Bureau [county population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv) | Vintage 2025, July 1 2020–2025 | 2026-12-18 | U.S. federal public domain | Public |
+| HUD [American Housing Survey, Components of Inventory Change](https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf) | 2015–2017 national report, Appendix A tables | 2026-12-17 | U.S. federal public domain | Public |
 | U.S. Department of Transportation, Bureau of Transportation Statistics [National Transit Map Stops](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0) | September 23, 2026 compilation | 2026-12-12 | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). Adapted by filtering, grouping and aggregating stops. | Public |
 | Census Bureau TIGERweb [counties](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2023/MapServer/82) and [tracts](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2023/MapServer/8) | ACS 2023 boundaries | 2026-12-12 | U.S. federal public domain | Public |
 | Michael Bostock, [U.S. Atlas](https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json) | us-atlas 3.0.1, 2017 cartographic boundaries | 2026-12-12 | [ISC](https://github.com/topojson/us-atlas/blob/master/LICENSE), © 2013–2019 Michael Bostock. Notice embedded in derived maps. | Third-party |
 | [Pennsylvania inputs and benchmark outputs](../public/pa.json) and generated local files | December 2026 build | 2026-12-12 | Derived from the preceding sources. Retain the USDOT attribution and map notices. | Team-created |
 | Optional [Census Data API](https://api.census.gov/data/2023/acs/acs5/examples.html): ACS 2019–23, [ACS 2014–18](https://api.census.gov/data/2018/acs/acs5) and [2020 Census DHC](https://api.census.gov/data/2020/dec/dhc) P2 | Same releases as the snapshot | Requested on demand for states other than Pennsylvania | [Census API terms](https://www.census.gov/data/developers/about/terms-of-service.html) | Public |
 | [National permit cost table](../public/national-costs.json) | Building Permits Survey 2021–2025, every county | 2026-12-12 | Derived from the pinned BPS files with the Pennsylvania rule | Team-created |
+| [National population table](../public/national-population.json) | Census population estimates, Vintage 2025, every county | 2026-12-18 | July 1 population for 2020, 2023 and 2025, from the pinned national file | Team-created |
 | Optional live TIGERweb outlines and National Transit Map rail stops | ACS 2023 boundaries · current service | Requested on demand | As listed above | Public |
 
 The team did not incorporate private records, separate statewide parcel or zoning files, or the earlier Philadelphia parcel analysis into these estimates. The starter’s [source directory](../data/DATA_SOURCES.md) lists possible resources. Only the sources above feed the benchmark and local views.
@@ -46,6 +49,12 @@ Match the state and county files on zero-padded Census geography codes. Select s
 ### Historical rural and urban check
 
 Read the `2020_UA_COUNTY` worksheet. Divide rural population (`POP_RUR`) by total county population (`POP_COU`). At least half rural classifies a county as rural for this diagnostic. This produces 35 rural and 32 other counties. The statewide share uses population totals. The [county workbook](https://www.census.gov/programs-surveys/geography/guidance/geo-areas/urban-rural.html) supplies the counts used for the same distinction as the prototype’s 2020 Census DHC P2 query. A fixed 2020 classification spans both historical windows.
+
+### Population estimates and home losses
+
+Read county rows (`SUMLEV` 050) of the Vintage 2025 national file and keep `POPESTIMATE2020`, `POPESTIMATE2023` and `POPESTIMATE2025`. The file has no checksum until its first download: `DWELLERS_PIN=1 make data` records it in `dwellers/census_sha256.json`, and every later build verifies it. Pennsylvania rows go into `pa.json`. Every county goes into `national-population.json` for live states, because the keyed Census API does not serve the 2025 estimates.
+
+The AHS figures are typed into `assumptions.json` from Appendix A of the 2015–2017 national report: regional stock, permanent losses and homes added in other ways, and permanent losses by year built and type of building. HUD withdrew the 2017–2019 report for a coding error. Each county's mix of homes comes from every group in ACS B25034 and B25024. Pennsylvania's region (Northeast) uses the ACS region row, or the sum of its nine states if the region row is absent from the summary file.
 
 ### Permit valuations
 

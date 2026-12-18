@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FeatureCollection } from 'geojson'
 import {
@@ -10,6 +10,7 @@ import {
   missingInputs,
   shortName,
   stations,
+  mixVariables,
   variables,
   type Costs,
 } from '../src/national'
@@ -49,9 +50,22 @@ function router(o: Options = {}) {
   const fetch = vi.fn(async (url: string) => {
     calls.push(url)
     if (url === './national-costs.json') return Response.json(o.costs ?? costs)
+    if (url === './national-population.json')
+      return existsSync('public/national-population.json')
+        ? Response.json(JSON.parse(readFileSync('public/national-population.json', 'utf8')))
+        : new Response('missing', { status: 404 })
     const u = new URL(url)
     if (u.href.startsWith(endpoints.acs + '?')) {
       if (u.searchParams.get('for') === 'state:*') return table([{ NAME: 'Pennsylvania', state: '42' }])
+      const mixRecord = (age?: number[] | null, type?: number[] | null) =>
+        Object.fromEntries(mixVariables.map((v, i) => [v, String((i < 10 ? age : type)?.[i % 10] ?? '-666666666')]))
+      if (u.searchParams.get('get')!.startsWith(mixVariables[0])) {
+        if (u.searchParams.get('for')!.startsWith('region:')) {
+          const region = (snapshot as { lossRegion?: { ageMix: number[]; typeMix: number[] } }).lossRegion
+          return table([{ ...mixRecord(region?.ageMix, region?.typeMix), region: '1' }])
+        }
+        return table(pa.map((r) => ({ ...mixRecord(r.ageMix, r.typeMix), state: '42', county: r.fips.slice(2) })))
+      }
       return table(pa.map((r) => acsRecord(r, { state: '42', county: r.fips.slice(2) }, o.changes?.[r.fips])))
     }
     if (u.href.startsWith(endpoints.acsOld + '?'))
@@ -119,6 +133,8 @@ test('a live Pennsylvania request reproduces the saved benchmark', async () => {
       expect(live[k], r.fips + ' ' + k).toEqual(r[k])
     expect(live.areaKm2).toBeCloseTo(r.areaKm2, 6)
     expect(live.ruralShare).toBeCloseTo(r.ruralShare, 6)
+    if (r.lossRisk != null) expect(live.lossRisk, r.fips + ' lossRisk').toBeCloseTo(r.lossRisk, 9)
+    for (const k of ['pop2020', 'pop2023', 'pop2025'] as const) if (r[k] != null) expect(live[k]).toBe(r[k])
     expect(backtest(live)?.error).toBeCloseTo(backtest(r)!.error, 9)
   }
   const ref = analyze(pa)

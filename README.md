@@ -10,10 +10,10 @@ Choose **Above baseline** to compare the additional homes for each reform. Open 
 
 | Five-year scenario | Net change | Additional homes | Range for the additional homes |
 | --- | ---: | ---: | ---: |
-| Current rules | +47,838 | Reference | Baseline net range 18,939–76,736 |
-| One accessory dwelling unit (ADU) | +49,628 | +1,790 | 378–9,588 |
-| Higher density near major transit | +58,430 | +10,593 | 4,300–21,185 |
-| Reduce development fees by 50% | +50,370 | +2,532 | 973–4,088 |
+| Current rules | <!--pa:baseline.net-->+30,786<!--/pa--> | Reference | Baseline net range <!--pa:baseline.low-->-6,639<!--/pa--> to <!--pa:baseline.high-->68,210<!--/pa--> |
+| One accessory dwelling unit (ADU) | <!--pa:adu.net-->+32,576<!--/pa--> | <!--pa:adu.delta-->+1,790<!--/pa--> | <!--pa:adu.deltaLow-->378<!--/pa-->–<!--pa:adu.deltaHigh-->9,588<!--/pa--> |
+| Higher density near major transit | <!--pa:tod.net-->+41,378<!--/pa--> | <!--pa:tod.delta-->+10,593<!--/pa--> | <!--pa:tod.deltaLow-->4,300<!--/pa-->–<!--pa:tod.deltaHigh-->21,185<!--/pa--> |
+| Reduce development fees by 50% | <!--pa:fees.net-->+33,318<!--/pa--> | <!--pa:fees.delta-->+2,532<!--/pa--> | <!--pa:fees.deltaLow-->973<!--/pa-->–<!--pa:fees.deltaHigh-->4,088<!--/pa--> |
 
 The baseline includes all 67 counties. Transit gains cover the 54 counties with records. Philadelphia accounts for about 77% of that gain. Thirteen counties lack transit records and have unknown effects. The statewide sums use unrounded values. The reforms may affect the same sites, so adding their gains together risks double counting.
 
@@ -35,6 +35,9 @@ Choose **Any state** in the footer or the state name under the title. Pennsylvan
 | County and tract outlines and land area | Census TIGERweb, ACS 2023 boundaries | None |
 | Rail stations (tram, subway, rail) | USDOT National Transit Map | None |
 | Permit value per unit, 2021–25 | [national-costs.json](public/national-costs.json), pinned and rebuilt by `make data` | None |
+| Year built and structure type for each county and its Census region (ACS 2019–23 B25034, B25024), for the local loss adjustment | Census Data API | Your key |
+| County population, July 2020, 2023 and 2025 (Census estimates, Vintage 2025) | [national-population.json](public/national-population.json), pinned and rebuilt by `make data` | None |
+| Regional home loss rates (American Housing Survey, 2015–2017) | [assumptions.json](assumptions.json) | None |
 
 The live design adapts Chloe Alimurong's December 9 prototype, which first let users pick any state, county and town with their own key. Live results follow the same formulas and tests as Pennsylvania, with these differences:
 

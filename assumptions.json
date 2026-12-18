@@ -8,8 +8,8 @@
       "high": 40,
       "unit": "units",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/R/bps_hard_cost.R#L14-L62",
-      "status": "Team rule",
+      "source": "",
+      "status": "Judgment",
       "note": "Pool five annual files. Below 20, use all building types in the county. With no local permits use the state proxy. This sample rule is a judgment call.",
       "scope": "fixed"
     },
@@ -20,7 +20,7 @@
       "high": 5,
       "unit": "years",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
+      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
       "status": "Benchmark",
       "note": "Measure net stock change over the same period for each reform.",
       "scope": "fixed"
@@ -32,8 +32,8 @@
       "high": 0.8,
       "unit": "share",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234",
-      "status": "Illustrative",
+      "source": "",
+      "status": "Judgment",
       "note": "Use only when mortgage status is missing. Preserve genuine zero shares. The original model assumed three in five.",
       "scope": "fixed"
     },
@@ -44,7 +44,7 @@
       "high": 350000,
       "unit": "$/year",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L31-L38",
+      "source": "https://api.census.gov/data/2023/acs/acs5/groups/B25118.html",
       "status": "Illustrative",
       "note": "ACS leaves $150,000 and above open. This finite interpolation limit is a modeling choice.",
       "scope": "fixed"
@@ -56,7 +56,7 @@
       "high": 6000,
       "unit": "$/month",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L31-L38",
+      "source": "https://api.census.gov/data/2023/acs/acs5/groups/B25056.html",
       "status": "Illustrative",
       "note": "ACS leaves $3,500 and above open. This affects unusually high thresholds.",
       "scope": "fixed"
@@ -87,16 +87,16 @@
     }
   },
   "specs": {
-    "lossRate": {
-      "label": "Annual housing loss",
-      "value": 0.002,
-      "low": 0.001,
-      "high": 0.003,
-      "unit": "share",
-      "step": 0.0005,
-      "source": "https://www2.census.gov/programs-surveys/popest/technical-documentation/methodology/2020-2025/2025-hu-meth.pdf",
-      "status": "Illustrative",
-      "note": "Chloe assumes two lost homes per thousand per year. Test one to three. Census varies losses by age, type and region. Its method does not give this uniform value.",
+    "lossScale": {
+      "label": "Homes lost, times the AHS rate",
+      "value": 1,
+      "low": 0.5,
+      "high": 1.5,
+      "unit": "×",
+      "step": 0.05,
+      "source": "https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf",
+      "status": "Sourced",
+      "note": "1 uses the American Housing Survey's regional net loss rate, adjusted for each county's mix of home ages and types. Test half and one and a half times, because the AHS covers one two-year period.",
       "scope": "baseline"
     },
     "costSqft": {
@@ -106,9 +106,9 @@
       "high": 750,
       "unit": "$/sq ft",
       "step": 25,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Retain the team’s high cost screen. Test half the budget through a 25% overrun. No Pennsylvania ADU cost sample supports a precise value.",
+      "source": "https://ternercenter.berkeley.edu/blog/cci-adu-survey",
+      "status": "Checked: high",
+      "note": "California's statewide median was $250 per square foot in a 2021 survey of ADU owners (Terner Center). $600 is a high, cautious cost. A lower cost means more ADUs. Test $300 to $750.",
       "scope": "adu"
     },
     "aduSqft": {
@@ -118,9 +118,9 @@
       "high": 900,
       "unit": "sq ft",
       "step": 50,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
+      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
       "status": "Benchmark",
-      "note": "One detached or semi-detached ADU per existing single-family lot with no added parking. Test up to 50% more floor space. Any smaller design is exploratory.",
+      "note": "The challenge sets a minimum of 600 square feet for one detached or attached ADU per single-family lot with no added parking. Test up to 50% more floor space.",
       "scope": "adu"
     },
     "subsidy": {
@@ -130,9 +130,9 @@
       "high": 25000,
       "unit": "$",
       "step": 1000,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L55-L64",
-      "status": "Illustrative",
-      "note": "The benchmark has no grant. The team’s $25,000 example reduces borrowing dollar for dollar down to zero.",
+      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
+      "status": "Benchmark",
+      "note": "The benchmark ADU scenario has no grant. Step 4's $25,000 grant option lowers borrowing dollar for dollar.",
       "scope": "adu"
     },
     "finShare": {
@@ -142,9 +142,9 @@
       "high": 1,
       "unit": "share",
       "step": 0.05,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234",
-      "status": "Illustrative",
-      "note": "The team assumes a 10% cash contribution. Compare one quarter down to financing the entire cost.",
+      "source": "",
+      "status": "Judgment",
+      "note": "Owners borrow 90% of the cost and pay 10% in cash. We found no published average. Test 75% to 100%.",
       "scope": "adu"
     },
     "rate": {
@@ -154,9 +154,9 @@
       "high": 0.095,
       "unit": "share",
       "step": 0.0025,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Stress a two-point shift around the team’s fixed-rate payment example. A real line of credit may reset.",
+      "source": "https://experian.com/blogs/ask-experian/heloc-rates",
+      "status": "Checked",
+      "note": "The average home equity line rate was 7.78% in December 2026 (Experian, from Curinos data). Test two points either way.",
       "scope": "adu"
     },
     "term": {
@@ -166,9 +166,9 @@
       "high": 30,
       "unit": "years",
       "step": 5,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234",
-      "status": "Illustrative",
-      "note": "Level monthly payments over two decades. Test one and three decades.",
+      "source": "",
+      "status": "Judgment",
+      "note": "Level monthly payments over 20 years. We found no published average repayment period for home equity loans. Test 10 and 30 years.",
       "scope": "adu"
     },
     "dti": {
@@ -178,9 +178,9 @@
       "high": 0.45,
       "unit": "share",
       "step": 0.05,
-      "source": "https://www.consumerfinance.gov/ask-cfpb/what-is-a-debt-to-income-ratio-en-1791/",
-      "status": "Illustrative",
-      "note": "The team devotes up to 45% of gross income to this payment alone. Try 25% to reserve more for existing debts. A lender considers all obligations.",
+      "source": "https://selling-guide.fanniemae.com/sel/b3-6-02/debt-income-ratios",
+      "status": "Sourced",
+      "note": "Fannie Mae allows up to 45% of income for all debts on manually reviewed loans with strong credit and reserves (36% otherwise). This payment alone may use it, so the result is generous. Test 25% to leave room for other debts.",
       "scope": "adu"
     },
     "cltv": {
@@ -190,9 +190,9 @@
       "high": 0.95,
       "unit": "share",
       "step": 0.05,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234",
-      "status": "Illustrative",
-      "note": "Maximum share of value securing all loans. Test ten points either way around the team’s assumption.",
+      "source": "",
+      "status": "Judgment",
+      "note": "All loans together may reach 85% of home value. We found no published standard. Test ten points either way.",
       "scope": "adu"
     },
     "remBal": {
@@ -202,9 +202,9 @@
       "high": 0.7,
       "unit": "share",
       "step": 0.05,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234",
-      "status": "Illustrative",
-      "note": "Assume mortgaged owners owe half of home value. Compare lighter and heavier debt loads.",
+      "source": "https://fred.stlouisfed.org/data/HOEREPHRE",
+      "status": "Checked",
+      "note": "Owners with a mortgage owe half their home's value. Across all owners this is about 30% owed, close to the 29% implied by owners' equity of about 71% in 2023 (Federal Reserve, via FRED).",
       "scope": "adu"
     },
     "lotDet": {
@@ -214,9 +214,9 @@
       "high": 0.75,
       "unit": "share",
       "step": 0.05,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "The team uses half as a midpoint. Test a quarter to three quarters because lot geometry is unobserved.",
+      "source": "",
+      "status": "Judgment",
+      "note": "Half of detached lots have room for an ADU. Lot geometry is not in the data. Test a quarter to three quarters.",
       "scope": "adu"
     },
     "lotAtt": {
@@ -226,9 +226,9 @@
       "high": 0.2,
       "unit": "share",
       "step": 0.01,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Allow less room on attached lots. Half and double the team’s value test this uncertain physical screen.",
+      "source": "",
+      "status": "Judgment",
+      "note": "One in ten attached lots has room. Test half and double.",
       "scope": "adu"
     },
     "uptake": {
@@ -238,9 +238,9 @@
       "high": 0.04,
       "unit": "share",
       "step": 0.005,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Extra builds over five years among screened owners, beyond those already in the baseline. The team tests half and double. Local take-up is unknown.",
+      "source": "https://www.pew.org/research-and-analysis/reports/2026/10/accessory-dwelling-units-can-meaningfully-boost-housing-supply",
+      "status": "Checked",
+      "note": "Extra builds over five years among screened owners. To compare: cities with permissive ADU rules issued 81 permits per 100,000 residents in 2025, or 26 outside California (Pew, 2026). Test half and double.",
       "scope": "adu"
     },
     "todMiles": {
@@ -262,9 +262,9 @@
       "high": 3,
       "unit": "units",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Use greater height or floor area to allow three homes in place of one. Compare two through four total. This assumes the added capacity is used where redevelopment occurs.",
+      "source": "",
+      "status": "Judgment",
+      "note": "Two extra homes per redeveloped lot. Test one to three.",
       "scope": "tod"
     },
     "todRedev": {
@@ -274,9 +274,9 @@
       "high": 0.02,
       "unit": "share",
       "step": 0.0025,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "The team assumes one extra redevelopment per hundred nearby lots in five years. Test half and double for unknown zoning and demand.",
+      "source": "https://www.lewis.ucla.edu/2025/07/30/95-low-rise-multifamily-with-tobias-peter",
+      "status": "Checked: cautious",
+      "note": "One percent of lots near stations redevelop in five years. Seattle's rezoned low-rise areas grew about 2.5% a year, and other cases 1% to 2.5% (UCLA Lewis Center, 2025). Test half and double.",
       "scope": "tod"
     },
     "capRate": {
@@ -286,9 +286,9 @@
       "high": 0.06,
       "unit": "share",
       "step": 0.001,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "The team’s assumed annual income yield. Stress a half percentage point on either side to test financing conditions.",
+      "source": "https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf",
+      "status": "Checked",
+      "note": "US apartment cap rates averaged 5.8% in early 2026 (CBRE). Test half a point either way.",
       "scope": "fees"
     },
     "spread": {
@@ -298,9 +298,9 @@
       "high": 0.02,
       "unit": "share",
       "step": 0.001,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Add a return premium for development risk. Test half a point either side of the team’s default.",
+      "source": "https://www.mmcginvest.com/post/from-pro-forma-to-value-converting-development-cash-flows-into-a-defensible-feasibility-study",
+      "status": "Sourced",
+      "note": "Developers usually aim for 1.5 to 2 points above the market cap rate (MMCG, an industry source). Test 1 to 2.",
       "scope": "fees"
     },
     "occupancy": {
@@ -310,9 +310,9 @@
       "high": 1,
       "unit": "share",
       "step": 0.01,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Assume one in twenty units vacant. Test full occupancy and twice that vacancy.",
+      "source": "https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf",
+      "status": "Sourced",
+      "note": "US apartment vacancy was 4.8% in early 2026 (CBRE). Test 90% to 100%.",
       "scope": "fees"
     },
     "opex": {
@@ -322,9 +322,9 @@
       "high": 0.45,
       "unit": "share",
       "step": 0.025,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145",
-      "status": "Illustrative",
-      "note": "Costs absorb about one third of collected rent in the original example. Vary by ten points.",
+      "source": "https://www.naahq.org/sites/default/files/2022-10/2021%20Income_Expense%20IQ%20Executive%20Summary.pdf",
+      "status": "Checked",
+      "note": "With 95% occupancy, a 35% cost share leaves 62% of rent as income. The industry average was 60% of potential rent in 2021 (National Apartment Association). Test 25% to 45%.",
       "scope": "fees"
     },
     "hardScale": {
@@ -346,9 +346,9 @@
       "high": 50000,
       "unit": "$/unit",
       "step": 5000,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L272-L285",
-      "status": "Illustrative",
-      "note": "Treat the team’s original $50,000 soft-cost line as the fee itself. Test up to an equal amount of additional non-fee costs. Land is omitted.",
+      "source": "",
+      "status": "Judgment",
+      "note": "Land and other costs beyond the permit value and fees. Zero keeps the permit value as the whole construction cost. Test up to $50,000 per home.",
       "scope": "fees"
     },
     "feeTotal": {
@@ -358,7 +358,7 @@
       "high": 50000,
       "unit": "$/unit",
       "step": 1,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
+      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
       "status": "Benchmark",
       "note": "Required fee before reform across all major categories. Local charges may differ.",
       "scope": "fees"
@@ -370,7 +370,7 @@
       "high": 25000,
       "unit": "$/unit",
       "step": 5000,
-      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
+      "source": "https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios",
       "status": "Benchmark",
       "note": "The benchmark halves $50,000. A different reduction is an exploratory variant.",
       "scope": "fees"
@@ -392,6 +392,180 @@
     "rentalPool": "Use five-year gross builds times renter share of occupied units as a benchmark-sized pool of potential additional rental projects. Each applies only its newly feasible rent share. This scale is a proxy and does not measure a pipeline.",
     "valueIncome": "Treat the income and home value screens as independent. Their joint distribution among owner-occupied single-family homes is unavailable in these tables.",
     "transit": "Treat qualifying station locations as randomly distributed over land and lots as uniformly distributed. Use GTFS modes 0, 1 and 2. Missing coverage is distinct from zero qualifying stops.",
-    "exposure": "Treat construction as uniform and each ACS survey year as equally weighted. The midpoint convention gives 1.6 years in 2019–23 for homes built since 2020 and 2.5 in 2014–18 for those built since 2014."
+    "exposure": "Treat construction as uniform and each ACS survey year as equally weighted. The midpoint convention gives 1.6 years in 2019–23 for homes built since 2020 and 2.5 in 2014–18 for those built since 2014.",
+    "losses": "Apply the American Housing Survey's regional net loss rate to each county's ACS stock, scaled by how loss-prone its mix of home ages and types is compared with its Census region. AHS samples the same homes over time but only publishes regions; ACS draws new homes each year but reaches counties and tracts.",
+    "growth": "Turn recent building into homes per added resident, then apply it to the residents Census population estimates suggest a county will add in five years. Where population fell, keep the recent building pace."
+  },
+  "losses": {
+    "source": "https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf",
+    "vintage": "American Housing Survey, Components of Inventory Change 2015-2017 (HUD, June 2020)",
+    "years": 2,
+    "note": "Net loss = permanent losses (forward-looking Table A) minus homes newly added in other ways (backward-looking Table A), divided by the 2015 stock and by the two years between surveys. HUD withdrew the 2017-2019 report for a coding error, so 2015-2017 is the latest period with these tables. Ages and types are used only to compare a county with its region.",
+    "regions": {
+      "Northeast": {
+        "states": [
+          "09",
+          "23",
+          "25",
+          "33",
+          "34",
+          "36",
+          "42",
+          "44",
+          "50"
+        ],
+        "stock": 23783100,
+        "lost": 207600,
+        "addedBack": 84400
+      },
+      "Midwest": {
+        "states": [
+          "17",
+          "18",
+          "19",
+          "20",
+          "26",
+          "27",
+          "29",
+          "31",
+          "38",
+          "39",
+          "46",
+          "55"
+        ],
+        "stock": 29552500,
+        "lost": 201200,
+        "addedBack": 90200
+      },
+      "South": {
+        "states": [
+          "01",
+          "05",
+          "10",
+          "11",
+          "12",
+          "13",
+          "21",
+          "22",
+          "24",
+          "28",
+          "37",
+          "40",
+          "45",
+          "47",
+          "48",
+          "51",
+          "54"
+        ],
+        "stock": 51890500,
+        "lost": 447000,
+        "addedBack": 256800
+      },
+      "West": {
+        "states": [
+          "02",
+          "04",
+          "06",
+          "08",
+          "15",
+          "16",
+          "30",
+          "32",
+          "35",
+          "41",
+          "49",
+          "53",
+          "56"
+        ],
+        "stock": 29563900,
+        "lost": 135200,
+        "addedBack": 71600
+      }
+    },
+    "age": [
+      {
+        "label": "2010 or later",
+        "stock": 4470700,
+        "lost": 23700
+      },
+      {
+        "label": "2000s",
+        "stock": 18891500,
+        "lost": 104800
+      },
+      {
+        "label": "1990s",
+        "stock": 17578700,
+        "lost": 81100
+      },
+      {
+        "label": "1980s",
+        "stock": 18747000,
+        "lost": 101800
+      },
+      {
+        "label": "1970s",
+        "stock": 20023400,
+        "lost": 138000
+      },
+      {
+        "label": "1960s",
+        "stock": 14603600,
+        "lost": 115900
+      },
+      {
+        "label": "1950s",
+        "stock": 14407900,
+        "lost": 66000
+      },
+      {
+        "label": "1940s",
+        "stock": 6860300,
+        "lost": 78400
+      },
+      {
+        "label": "Before 1940",
+        "stock": 19206800,
+        "lost": 281200
+      }
+    ],
+    "ageNote": "ACS B25034_002 to _011 map to these rows, with 2020 or later joined to 2010 or later. HUD's table repeats two labels; read in order they are the 1940s and the 1930s, and the 1930s and earlier rows are pooled as before 1940.",
+    "type": [
+      {
+        "label": "Detached house",
+        "stock": 82893400,
+        "lost": 391800
+      },
+      {
+        "label": "Attached house",
+        "stock": 9933900,
+        "lost": 64800
+      },
+      {
+        "label": "Apartment, 2 or more homes",
+        "stock": 33218400,
+        "lost": 310500
+      },
+      {
+        "label": "Mobile home and other",
+        "stock": 8744300,
+        "lost": 223800
+      }
+    ],
+    "typeNote": "ACS B25024_002 detached, _003 attached, _004 to _009 apartments, _010 and _011 mobile home, boat, RV or van."
+  },
+  "population": {
+    "source": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv",
+    "vintage": "Census Population Estimates, Vintage 2025 (July 1, 2020 to July 1, 2025)",
+    "note": "Homes per added resident = homes built per year (ACS, built 2020 or later over 1.6 years) divided by residents added per year from July 2020 to July 2023. Residents added over the next five years = the 2025 population times the 2020-2025 average yearly growth, compounded. Counties that lost residents in either period keep the building-pace baseline.",
+    "recent": [
+      2020,
+      2023
+    ],
+    "trend": [
+      2020,
+      2025
+    ],
+    "base": 2025
   }
 }

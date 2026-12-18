@@ -10,9 +10,9 @@ const signal = () => AbortSignal.timeout(120000)
 // loadJSON reads ./national-costs.json relative to the page; serve it from disk here.
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
-  if (url === './national-costs.json') {
+  if (url === './national-costs.json' || url === './national-population.json') {
     const { readFile } = await import('node:fs/promises')
-    return new Response(await readFile('public/national-costs.json'), { headers: { 'content-type': 'application/json' } })
+    return new Response(await readFile('public' + url.slice(1)), { headers: { 'content-type': 'application/json' } })
   }
   return realFetch(url, init)
 }) as typeof fetch

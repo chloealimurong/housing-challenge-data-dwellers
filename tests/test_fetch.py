@@ -12,7 +12,8 @@ def test_manifest_covers_each_published_input():
     files = {file for year in fetch.BULK for file in fetch.acs_files(year)}
     files.update(f"co{year}a.txt" for year in fetch.YEARS)
     files.update(["2020_UA_COUNTY.xlsx", "Geos20235YR.txt"])
-    assert fetch.HASHES.keys() == files
+    # Population estimates are pinned on first download (DWELLERS_PIN=1).
+    assert files <= fetch.HASHES.keys() <= files | {fetch.PEP.rsplit("/", 1)[1]}
     assert all(len(bytes.fromhex(digest)) == 32 for digest in fetch.HASHES.values())
 
 
@@ -138,3 +139,33 @@ def test_local_names_and_unavailable_rows(tmp_path):
     assert tract["unavailable"] and set(tract["missing"]) == {"p25", "cash rent observations"}
     with pytest.raises(ValueError, match="geography labels"):
         local.group_areas(rows, {})
+
+
+def test_new_sources_need_an_explicit_pin(tmp_path, monkeypatch):
+    url = "https://www2.census.gov/new-release.csv"
+    monkeypatch.setattr(fetch, "HASHES", {})
+    monkeypatch.setattr(fetch, "urlopen", lambda *a, **kw: io.BytesIO(b"release"))
+    monkeypatch.delenv("DWELLERS_PIN", raising=False)
+    with pytest.raises(ValueError, match="DWELLERS_PIN"):
+        fetch.download(url, tmp_path)
+    pinned = {}
+    monkeypatch.setattr(fetch, "pin", lambda name, digest: pinned.update({name: digest}))
+    monkeypatch.setenv("DWELLERS_PIN", "1")
+    assert fetch.download(url, tmp_path).read_bytes() == b"release"
+    assert pinned == {"new-release.csv": hashlib.sha256(b"release").hexdigest()}
+
+
+def test_population_estimates_by_county(tmp_path, monkeypatch):
+    header = "SUMLEV,REGION,DIVISION,STATE,COUNTY,STNAME,CTYNAME,ESTIMATESBASE2020," + ",".join(
+        f"POPESTIMATE{y}" for y in range(2020, 2026))
+    rows = [header, "040,1,2,42,000,Pennsylvania,Pennsylvania,1,1,1,1,1,1,1",
+            "050,1,2,42,001,Pennsylvania,Adams County,103852,103900,104500,105000,105600,106000,106400"]
+    rows += [f"050,1,2,{s:02},{c:03},X,Y,1,1,1,1,1,1,1" for s in range(1, 57) if s != 42 for c in range(1, 60)]
+    path = tmp_path / "pop.csv"
+    path.write_text("\n".join(rows), encoding="latin-1")
+    people = fetch.population(path)
+    assert people["42001"] == (103900, 105600, 106400)
+    assert "42000" not in people
+    path.write_text("\n".join(rows[:3]), encoding="latin-1")
+    with pytest.raises(ValueError, match="incomplete"):
+        fetch.population(path)

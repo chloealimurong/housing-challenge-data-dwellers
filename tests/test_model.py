@@ -8,7 +8,8 @@ import pytest
 
 from dwellers.model import (
     INCOME, RENT, analyze, backtest, breakdown, constants, defaults, exposure, legacy,
-    payment, share_above, specs, transit_coverage, value_share,
+    loss_mix, loss_rate_for, payment, population_growth, region_of, regional_rate, relative_risk,
+    share_above, specs, transit_coverage, value_share,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -40,7 +41,10 @@ def close_nested(actual, expected):
 def test_config_is_explainable():
     for v in [*specs.values(), *constants.values()]:
         assert v['low'] <= v['value'] <= v['high']
-        assert v['source'].startswith('https://') and v['label'] and v['note'] and v['unit']
+        # A value with no published source says so instead of linking to team code.
+        assert v['source'].startswith('https://') or (v['source'] == '' and v['status'] == 'Judgment')
+        assert v['label'] and v['note'] and v['unit']
+        assert 'github.com' not in v['source'] or 'CHALLENGE_SPEC' in v['source'] or v['status'] == 'Legacy'
     assert defaults['feeCut'] * 2 == defaults['feeTotal'] == 50000
     assert specs['aduSqft']['low'] == defaults['aduSqft'] == 600
     # Keep the published input table in step with the interface and model.
@@ -54,18 +58,19 @@ def test_config_is_explainable():
                 return f'${value:,.0f}{unit[1:]}'
             return f'{value:g}×' if unit == '×' else f'{value:g} {unit}'
         limits = 'Fixed' if item['low'] == item['high'] else f"{fmt('low')} to {fmt('high')}"
-        assert (f"| [{item['label']}]({item['source']}) | {fmt('value')} | "
-                f"{limits} | {item['note']} |") in overview
+        label = f"[{item['label']}]({item['source']})" if item['source'] else item['label']
+        assert f"| {label} | {fmt('value')} | {limits} | {item['note']} |" in overview, item['label']
 
 
 def test_baseline_exposure_and_historical_check():
     assert exposure(2023, 2020) == 1.6 and exposure(2018, 2014) == 2.5
     assert exposure(2023, 2024) == 0
-    assert breakdown(dict(PHL, built2020=0))['baseline'] == -PHL['units'] * .01
+    assert breakdown(dict(PHL, built2020=0))['baseline'] == pytest.approx(-5 * PHL['units'] * loss_rate_for(PHL))
     h = backtest(PA['statewide'])
-    assert h['predicted'] * 5673599 == pytest.approx(36854.01)
+    # The check covers the building pace and loss rate: 2014–18 pace minus losses.
+    pace = 5 * 46795 / 2.5  # homes built since 2014, 2014–18 ACS
+    assert h['predicted'] * 5673599 == pytest.approx(pace - 5 * 5673599 * loss_rate_for(PA['statewide']))
     assert h['actual'] * 5673599 == pytest.approx(106064)
-    assert h['error'] == pytest.approx(-69209.99 / 5673599)
     assert backtest(dict(PHL, oldUnits=0)) is None
 
 
@@ -131,7 +136,7 @@ def test_fee_range_accounts_for_interior_bracket_crossings():
 
 
 @pytest.mark.parametrize('setting', [{'uptake': -1}, {'opex': 1}, {'dti': 0}, {'term': 0},
-                                     {'feeCut': 50001}, {'lossRate': float('nan')}])
+                                     {'feeCut': 50001}, {'lossScale': float('nan')}])
 def test_invalid_settings(setting):
     with pytest.raises(ValueError):
         analyze([PHL], setting)
@@ -173,12 +178,17 @@ def test_every_statewide_quantity_reconciles():
         assert result['covered'] == sum(x is not None for x in values)
         assert sum(v for v in values if v is not None) == pytest.approx(
             result['net'] if k == 'baseline' else result['delta'])
-    assert run['baseline']['net'] == pytest.approx(47837.745)
+    gross = sum(breakdown(r)['gross'] for r in ROWS)
+    loss = sum(breakdown(r)['loss'] for r in ROWS)
+    assert run['baseline']['net'] == pytest.approx(gross - loss)
 
 
 def test_published_policy_comparison():
+    # These published figures use the building-pace pool for the fee scenario.
+    pace = [dict(r, pop2020=None) for r in ROWS]
+
     def count(key, **changes):
-        values = [breakdown(r, changes)[key] for r in ROWS]
+        values = [breakdown(r, changes)[key] for r in pace]
         return round(sum(v for v in values if v is not None))
 
     assert count('tod') == 10593
@@ -187,7 +197,7 @@ def test_published_policy_comparison():
     assert count('fees') == 2532
     assert count('adu') == 1790
     for key, expected in [('bpsStateCost', 2550), ('bpsMultifamilyCost', 2547)]:
-        rows = [dict(r, hardCost=r[key] or r['hardCost']) if r['costSource'] == 'all' else r for r in ROWS]
+        rows = [dict(r, hardCost=r[key] or r['hardCost']) if r['costSource'] == 'all' else r for r in pace]
         assert round(sum(breakdown(r)['fees'] for r in rows)) == expected
 
 
@@ -214,3 +224,52 @@ def test_intervals_bound_common_runs_and_intermediate_rates():
         for i in range(11):
             fee = sum(breakdown(r, dict(p, capRate=.05 + i / 1000))['fees'] for r in rows)
             assert run['fees']['deltaLow'] - 1e-8 <= fee <= run['fees']['deltaHigh'] + 1e-8
+
+
+def test_ahs_regional_loss_rates():
+    # HUD CINCH 2015–2017: (permanent losses − added back) ÷ 2015 stock ÷ 2 years.
+    assert regional_rate('Northeast') == pytest.approx((207600 - 84400) / 23783100 / 2)
+    assert regional_rate('West') == pytest.approx((135200 - 71600) / 29563900 / 2)
+    assert region_of('42101') == 'Northeast' and region_of('06037') == 'West' and region_of('72001') is None
+    assert regional_rate(None) == pytest.approx((991000 - 503000) / 134790000 / 2)
+    assert loss_rate_for(dict(fips='42001', lossRisk=None)) == regional_rate('Northeast')
+    assert loss_rate_for(dict(fips='42001', lossRisk=1.2), 0.5) == pytest.approx(.6 * regional_rate('Northeast'))
+
+
+def test_local_loss_risk():
+    same = loss_mix([1] * 10, [1] * 10)
+    assert relative_risk(same, same) == 1
+    assert loss_mix([1] * 9, [1] * 10) is None and loss_mix([1] * 10, [None] * 10) is None
+    # Older homes and more mobile homes raise the risk; newer houses lower it.
+    region = loss_mix([10] * 10, [10] * 10)
+    old = loss_mix([0] * 9 + [100], [100] + [0] * 7 + [50, 0])
+    new = loss_mix([100] + [0] * 9, [100] + [0] * 9)
+    assert relative_risk(old, region) > 1 > relative_risk(new, region)
+    assert relative_risk(loss_mix([0] * 10, [0] * 10), region) is None
+
+
+def test_population_growth_and_fallback():
+    row = dict(PHL, built2020=16000, pop2020=1000000, pop2023=1030000, pop2025=1050000)
+    g = population_growth(row)
+    assert g['perYear'] == 10000
+    assert g['rate'] == pytest.approx(1.05 ** .2 - 1)
+    assert g['projected'] == pytest.approx(1050000 * (1.05 - 1))
+    b = breakdown(row)
+    assert b['growthMethod'] == 'population'
+    assert b['homesPerResident'] == pytest.approx(10000 / 10000)
+    assert b['gross'] == pytest.approx(52500)
+    # Lost residents in either period: keep the building pace (Gabriel, Dec 18).
+    for change in [dict(pop2023=990000), dict(pop2025=990000), dict(pop2020=None)]:
+        d = breakdown(dict(row, **change))
+        assert d['growthMethod'] == 'pace' and d['gross'] == pytest.approx(5 * 16000 / 1.6)
+    # When projected growth equals recent growth, the two methods agree closely.
+    steady = dict(row, pop2023=1000000 * 1.01 ** 3, pop2025=1000000 * 1.01 ** 5)
+    ratio = breakdown(steady)['gross'] / (5 * 16000 / 1.6)
+    assert 1 < ratio < 1.1
+
+
+def test_documented_pennsylvania_figures_match_the_snapshot():
+    from dwellers.docnumbers import DOCS, figures, fill
+    for doc in DOCS:
+        text = doc.read_text(encoding='utf-8')
+        assert fill(text, figures(PA)) == text, f'Run python -m dwellers.docnumbers ({doc.name})'

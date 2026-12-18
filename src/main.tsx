@@ -640,7 +640,8 @@ function App({
             <div className="prose">
               <h3>Read each row as a separate choice</h3>
               <p>
-                The baseline projects five years of recent construction minus losses. The other rows add the
+                The baseline projects five years of new homes, scaled to Census population estimates where
+                residents grew, minus American Housing Survey losses. The other rows add the
                 estimated effect of one policy. Adding policies together could count the same home twice.
               </p>
               <h3>Dots and bands</h3>

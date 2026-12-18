@@ -10,6 +10,8 @@ data:
 	uv run --frozen python -m dwellers.national
 	uv run --frozen python -m dwellers.geo
 	uv run --frozen python -m dwellers.assemble
+	PYTHONPATH=. uv run --frozen python tests/fixtures/generate.py
+	uv run --frozen python -m dwellers.docnumbers
 	$(MAKE) local-data
 
 local-data:

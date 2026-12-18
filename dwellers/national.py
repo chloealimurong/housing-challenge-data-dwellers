@@ -19,9 +19,10 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from .fetch import BPS, CACHE, HASHES, ROOT, YEARS, download, source, write_json
+from .fetch import BPS, CACHE, HASHES, PEP, ROOT, YEARS, download, population, source, write_json
 
 OUTPUT = ROOT / "public" / "national-costs.json"
+PEOPLE = ROOT / "public" / "national-population.json"
 FIELDS = ["name", "hardCost", "costSource", "bpsUnits", "bpsMultifamily",
           "bpsMultifamilyCost", "bpsAllCost", "bpsStateCost"]
 # Column positions in each annual county file: year, state, county, name, then
@@ -106,6 +107,13 @@ def main():
         "types, then the state or national figure. Connecticut planning regions pool 2023–2025 only.", files)
     write_json(OUTPUT, table)
     print(f"Prepared permit costs for {len(table['counties'])} counties in {len(table['states'])} states")
+    name = PEP.rsplit("/", 1)[1]
+    people = population(download(PEP, CACHE / "census", args.offline))
+    write_json(PEOPLE, dict(fields=["pop2020", "pop2023", "pop2025"], counties=dict(sorted(people.items())),
+                            source=source("Census population estimates", PEP, "Vintage 2025",
+                                          "July 1 resident population by county for 2020, 2023 and 2025.",
+                                          [name], accessed="2026-12-18")))
+    print(f"Prepared population estimates for {len(people)} counties")
 
 
 if __name__ == "__main__":

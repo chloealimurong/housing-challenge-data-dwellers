@@ -13,7 +13,7 @@ const asset = (kind) => {
 }
 const js = asset('js').replaceAll('./mark.svg', icon).replaceAll('</script', '<\\/script')
 const css = asset('css')
-const files = ['pa.json', 'pa-counties.json', 'pa-context.json', 'national-costs.json']
+const files = ['pa.json', 'pa-counties.json', 'pa-context.json', 'national-costs.json', 'national-population.json']
 const pa = JSON.parse(text('pa.json'))
 if (pa.counties.length !== 67) throw Error('Rebuild with make data before packaging')
 for (const { fips } of pa.counties) files.push('local/' + fips + '.json', 'local/' + fips + '.geo.json')

@@ -2,6 +2,13 @@ import { pathToFileURL } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile, access, mkdir, writeFile } from 'node:fs/promises'
 
+import snapshot from '../public/pa.json'
+
+// Headline figures come from the saved Python reference, so a data rebuild
+// cannot leave the browser checks behind.
+const reference = snapshot.reference as unknown as Record<string, { net: number; delta: number }>
+const signed = (x: number) => (x > 0 ? '+' : '') + x.toLocaleString('en-US', { maximumFractionDigits: 0 })
+const netOf = (k: string) => signed(reference[k].net)
 const scenario = (page: Page, k: string) => page.locator('[data-scenario="' + k + '"]')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const county = (page: Page) => page.getByLabel('County', { exact: true })
@@ -19,10 +26,10 @@ test('every policy, both scales, sensitivity, ranking reversals and reset', asyn
   await page.goto('/')
   await expect(page.locator('[data-area]')).toHaveCount(67)
   for (const [id, net] of Object.entries({
-    baseline: '+47,838',
-    adu: '+49,628',
-    fees: '+50,370',
-    tod: '+58,430',
+    baseline: netOf('baseline'),
+    adu: netOf('adu'),
+    fees: netOf('fees'),
+    tod: netOf('tod'),
   })) {
     const row = scenario(page, id)
     await row.click()
@@ -40,7 +47,7 @@ test('every policy, both scales, sensitivity, ranking reversals and reset', asyn
   await page.locator('#todRedev').press('Home')
   await button(page, 'View results').click()
   await expect(scenario(page, 'tod').locator('b')).toHaveText('+2,150')
-  await expect(scenario(page, 'fees').locator('b')).toHaveText('+2,532')
+  await expect(scenario(page, 'fees').locator('b')).toHaveText(signed(reference.fees.delta))
   await button(page, 'Custom assumptions').click()
   await page.getByRole('dialog').getByText('ADUs', { exact: true }).click()
   await page.locator('#uptake').press('ArrowRight')
@@ -131,7 +138,7 @@ test('county drill-down preserves statewide results and exports all Philadelphia
   await button(page, 'Above baseline').click()
   await page.locator('[data-area="42101"]').click()
   await expect(scenario(page, 'tod').locator('b')).toHaveText('+8,138')
-  await expect(page.locator('.banner')).toContainText('+58,430 net')
+  await expect(page.locator('.banner')).toContainText(netOf('tod') + ' net')
   await expect(page.locator('.banner')).toContainText('+10,593 above baseline')
   const local = page.getByLabel('Tract or county subdivision')
   await expect(page.locator('[data-area]')).toHaveCount(408)
@@ -326,7 +333,7 @@ test('the Pennsylvania benchmark brief prints with the saved figures', async ({ 
   const [brief] = await Promise.all([page.waitForEvent('popup'), button(page, 'Open PDF brief').click()])
   await expect(brief.locator('section')).toHaveCount(5)
   await expect(brief.locator('h1').first()).toHaveText('Transit-oriented density adds the most homes in Pennsylvania')
-  await expect(brief.locator('body')).toContainText('+47,838 net homes')
+  await expect(brief.locator('body')).toContainText(netOf('baseline') + ' net homes')
   const pdf = await brief.pdf({ preferCSSPageSize: true })
   expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
   await mkdir('output', { recursive: true })

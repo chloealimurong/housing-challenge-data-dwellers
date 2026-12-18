@@ -1,10 +1,10 @@
 # Model & Assumptions Overview
 
-**Data Dwellers • Pennsylvania • December 2026**
+**Data Dwellers • any US state, with Pennsylvania as the benchmark • December 2026**
 
 ## Purpose and scope
 
-How many more homes might Pennsylvania gain over five years if one housing rule changes? The tool compares legalizing accessory dwelling units (ADUs), raising density near major transit stations and halving development fees. Each reform runs independently against current rules. The results help state and local staff decide which assumptions and places warrant closer investigation.
+How many more homes might a state gain over five years if one housing rule changes? The tool compares legalizing accessory dwelling units (ADUs), raising density near major transit stations and halving development fees. Each reform runs independently against current rules. The results help state and local staff decide which assumptions and places warrant closer investigation.
 
 We measure **net change in the number of housing units**. Permits record permission to build. A stock change accounts for additions and losses, giving policymakers a measure closer to the homes available for occupancy. The model cannot establish that those homes will be built, occupied or affordable.
 
@@ -12,37 +12,34 @@ Our starting stock is the [2019–23 American Community Survey (ACS)](https://ww
 
 ### Other states
 
-The same model runs for any state with a user's Census key. The inputs and formulas match Pennsylvania's. Three things differ. Census inputs are requested live, so results can change when Census revises a release. A county without a rail record counts as zero stations instead of unknown. A county with suppressed Census inputs drops out of that reform's total, and the result reports how many counties it covers. The baseline always includes every county. See the [README](../README.md#any-state-with-your-own-census-key) for sources and edge cases.
+The same model runs for any state with a user's Census key. The inputs and formulas match Pennsylvania's. Three things differ. Census inputs are requested live, so results can change when Census revises a release. A county without a rail record counts as zero stations instead of unknown. A county with suppressed Census inputs drops out of that reform's total, and the result reports how many counties it covers. The baseline always includes every county. Population estimates come from a saved national file of [Census county estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv), because the 2025 estimates are not offered through the keyed Census API. See the [README](../README.md#any-state-with-your-own-census-key) for sources and edge cases.
 
 ## How to read a result
 
-Pennsylvania starts with 5,779,663 homes in the ACS. The baseline projects about 105,634 additions and 57,797 losses. Subtracting before rounding gives **47,838 net new homes**. A policy’s additional homes are the difference from that same baseline.
+Pennsylvania starts with <!--pa:units-->5,779,663<!--/pa--> homes in the ACS. The baseline projects about <!--pa:gross-->105,634<!--/pa--> additions and <!--pa:loss-->74,849<!--/pa--> losses over five years. Subtracting before rounding gives **<!--pa:baseline.net-->+30,786<!--/pa--> net new homes**. A policy's additional homes are the difference from that same baseline.
 
 | Independent run | Net change | Change above baseline | Tested range above baseline |
 | --- | --- | --- | --- |
-| Current rules | +47,838 | Reference | Baseline net range 18,939–76,736 |
-| One ADU allowed | +49,628 | +1,790 | 378–9,588 |
-| Transit density | +58,430 | +10,593 | 4,300–21,185 |
-| Halve fees | +50,370 | +2,532 | 973–4,088 |
+| Current rules | <!--pa:baseline.net-->+30,786<!--/pa--> | Reference | Baseline net range <!--pa:baseline.low-->-6,639<!--/pa--> to <!--pa:baseline.high-->68,210<!--/pa--> |
+| One ADU allowed | <!--pa:adu.net-->+32,576<!--/pa--> | <!--pa:adu.delta-->+1,790<!--/pa--> | <!--pa:adu.deltaLow-->378<!--/pa-->–<!--pa:adu.deltaHigh-->9,588<!--/pa--> |
+| Transit density | <!--pa:tod.net-->+41,378<!--/pa--> | <!--pa:tod.delta-->+10,593<!--/pa--> | <!--pa:tod.deltaLow-->4,300<!--/pa-->–<!--pa:tod.deltaHigh-->21,185<!--/pa--> |
+| Halve fees | <!--pa:fees.net-->+33,318<!--/pa--> | <!--pa:fees.delta-->+2,532<!--/pa--> | <!--pa:fees.deltaLow-->973<!--/pa-->–<!--pa:fees.deltaHigh-->4,088<!--/pa--> |
 
-The transit increment covers 54 counties with transit records. All 67 contribute to the baseline. We display model sensitivity to assumptions separately from survey uncertainty. The intervals are scenarios, with no statistical probability attached. Adding policy rows could count the same homes twice.
+The transit increment covers <!--pa:transitCounties-->54<!--/pa--> counties with transit records. All 67 contribute to the baseline. We display model sensitivity to assumptions separately from survey uncertainty. The intervals are scenarios, with no statistical probability attached. Adding policy rows could count the same homes twice.
 
 ## Core assumptions and their rationale
 
-The [benchmark specification](CHALLENGE_SPEC.md) sets the policy definitions, horizon and fee amount. All other numbers below describe choices for a transparent screening model. We retain team starting values where possible to allow comparison with the original implementation. A link to team code establishes the origin of a choice. It cannot validate that choice for Pennsylvania.
+The [benchmark specification](CHALLENGE_SPEC.md) sets the policy definitions, horizon and fee amount. Every other number below cites the published figure we checked it against. Where we found no published figure, the row says "Judgment" and has no link, and its test range shows how much the result depends on it.
 
 The tables below use the values, tested settings and explanations in [assumptions.json](../assumptions.json). A single setting indicates a fixed benchmark. We use ACS dollar estimates as published and pool permit valuations in nominal dollars. A change in the construction or land market can invalidate the assumptions.
 
 ### Current rules
 
-TBD: Loss rate is an assumption right now, need to change based on data. To recalculate based on AHS. From the AHS, we identify “lost” units as those that completed the first survey but did not complete the
-following survey because they had been “demolished.” Because of the complexity introduced by the
-nature and weighting process of the AHS national and metro samples beginning in 2015, we now utilize
-four-year periods so that the number of units identified as “lost” match up to the denominators in our
-rate calculation. For the Vintage 2025 estimates, we calculated annual rates for three time periods: 2015
-to 2019, 2017 to 2021, and 2019 to 2023. Those rates are then averaged to produce a single set of rates
-representing annual housing unit loss by region, type, and age of structure.| 
+| Input | Setting | Test limits | Why this choice |
+| --- | --- | --- | --- |
+| [Homes lost, times the AHS rate](https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf) | 1× | 0.5× to 1.5× | 1 uses the American Housing Survey's regional net loss rate, adjusted for each county's mix of home ages and types. Test half and one and a half times, because the AHS covers one two-year period. |
 
+Losses come from the American Housing Survey (AHS), [Components of Inventory Change 2015–2017](https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf), published by HUD. HUD has withdrawn the 2017–2019 report because of a coding error, so 2015–2017 is the latest period with these tables. Growth uses [Census population estimates, Vintage 2025](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv).
 
 ### Accessory dwelling units
 
@@ -51,48 +48,32 @@ We model permitting one detached or semi-detached ADU of at least 600 square fee
 **Data sources, reference periods and assumptions**
 American Community Survey, 2019–2023. B25032 identifies owner-occupied single-family units; B25076–B25078 provide home value quartiles; B25081 provides mortgage prevalence; B25118 supplies owner income brackets. These are aggregate distributions, not matched records of individual homeowners.
 
-
 | Input | Setting | Test limits | Why this choice |
 | --- | --- | --- | --- |
-| [ADU construction cost](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | Sample: $600/sq ft (can be adjusted based on local assumptions) | $300/sq ft to $750/sq ft | TBD for construction cost: Use Permit value as proxy for construction cost, to caluclate cost per unit, Permit value / Units in building. You can see # of buildings, # of units, and valuation, so can calculate permit value per unit by valuation / (# of buildings * # of units) for the geography. There are various types, 1 unit, 2 unit, 5+ units etc. for ADUs use 1 unit |
-| [ADU size](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | Sample 600 sq ft can be adjusted | 600 sq ft to 900 sq ft | One detached or semi-detached ADU per existing single-family lot with no added parking. Test up to 50% more floor space. Any smaller design is exploratory. |
-| [Grant per ADU](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L55-L64) | $0 | $0 to $25,000 (user input)| The base scenario has no grant. The team’s $25,000 example reduces borrowing dollar for dollar down to zero. |
-| [Share financed](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234) | 90% | 70% to 90% | The team assumes a 20% cash contribution from the ADU owner, assuming rest is mortgage, changeable by user |
-| [Annual borrowing rate](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 7.5% | 5.5% to 9.5% | TBD: update to pull from the FRED St. Louis site directly. Stress a two-point shift around the team’s fixed-rate payment example. |
-| [Loan term](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234) | 20 years | 10 years to 30 years (user input) | TBD: look up average HELOC repayment periodsLevel monthly payments over two decades. Test one and three decades. |
-| [Income available for payment](https://www.consumerfinance.gov/ask-cfpb/what-is-a-debt-to-income-ratio-en-1791/) | 45% | 25% to 45% | The team devotes up to 45% of gross income to this payment alone. TBD: Typically, HELOC lenders prefer a maximum of 45% Try 25% to reserve more for existing debts. A lender considers all obligations. |
-| [Combined borrowing limit](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234) | 85% | 75% to 95% | Maximum share of value securing all loans. Test ten points either way around the team’s assumption. |
-| [Mortgage balance vs. value](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L216-L234) | 50% | 30% to 70% | Assume mortgaged owners owe half of home value. Compare lighter and heavier debt loads. |
-| [Detached lots with space](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 50% | 25% to 75% | The team uses half as a midpoint. Test a quarter to three quarters because lot geometry is unobserved. |
-| [Attached lots with space](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 10% | 5% to 20% | Allow less room on attached lots. Half and double the team’s value test this uncertain physical screen. |
-| [Additional ADU uptake](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 2% | 1% to 4% | Extra builds over five years among screened owners, beyond those already in the baseline. The team tests half and double. Local take-up is unknown. |
+| [ADU construction cost](https://ternercenter.berkeley.edu/blog/cci-adu-survey) | $600/sq ft | $300/sq ft to $750/sq ft | California's statewide median was $250 per square foot in a 2021 survey of ADU owners (Terner Center). $600 is a high, cautious cost. A lower cost means more ADUs. Test $300 to $750. |
+| [ADU size](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | 600 sq ft | 600 sq ft to 900 sq ft | The challenge sets a minimum of 600 square feet for one detached or attached ADU per single-family lot with no added parking. Test up to 50% more floor space. |
+| [Grant per ADU](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | $0 | $0 to $25,000 | The benchmark ADU scenario has no grant. Step 4's $25,000 grant option lowers borrowing dollar for dollar. |
+| Share financed | 90% | 75% to 100% | Owners borrow 90% of the cost and pay 10% in cash. We found no published average. Test 75% to 100%. |
+| [Annual borrowing rate](https://experian.com/blogs/ask-experian/heloc-rates) | 7.5% | 5.5% to 9.5% | The average home equity line rate was 7.78% in December 2026 (Experian, from Curinos data). Test two points either way. |
+| Loan term | 20 years | 10 years to 30 years | Level monthly payments over 20 years. We found no published average repayment period for home equity loans. Test 10 and 30 years. |
+| [Income available for payment](https://selling-guide.fanniemae.com/sel/b3-6-02/debt-income-ratios) | 45% | 25% to 45% | Fannie Mae allows up to 45% of income for all debts on manually reviewed loans with strong credit and reserves (36% otherwise). This payment alone may use it, so the result is generous. Test 25% to leave room for other debts. |
+| Combined borrowing limit | 85% | 75% to 95% | All loans together may reach 85% of home value. We found no published standard. Test ten points either way. |
+| [Mortgage balance vs. value](https://fred.stlouisfed.org/data/HOEREPHRE) | 50% | 30% to 70% | Owners with a mortgage owe half their home's value. Across all owners this is about 30% owed, close to the 29% implied by owners' equity of about 71% in 2023 (Federal Reserve, via FRED). |
+| Detached lots with space | 50% | 25% to 75% | Half of detached lots have room for an ADU. Lot geometry is not in the data. Test a quarter to three quarters. |
+| Attached lots with space | 10% | 5% to 20% | One in ten attached lots has room. Test half and double. |
+| [Additional ADU uptake](https://www.pew.org/research-and-analysis/reports/2026/10/accessory-dwelling-units-can-meaningfully-boost-housing-supply) | 2% | 1% to 4% | Extra builds over five years among screened owners. To compare: cities with permissive ADU rules issued 81 permits per 100,000 residents in 2025, or 26 outside California (Pew, 2026). Test half and double. |
 
 ### Baseline Model Methodology
 
-We estimate baseline housing growth over the next five years by 
-assuming that recent construction activity continues at the same 
-annual pace, while accounting for housing units lost over time.
+We estimate baseline housing growth over the next five years in four steps. Recent construction gives the number of homes built for each resident a county added. Census population estimates give the residents a county is expected to add. Their product is new construction. We subtract homes lost, using the AHS loss rate for the county's Census region.
 
 #### Step 1: Estimate annual housing construction
 
-We use ACS B25034, which provides the number of existing housing 
-units by the year they were built.
+We use ACS B25034, which provides the number of existing housing units by the year they were built. The 2019–2023 ACS estimates that Pennsylvania has <!--pa:built2020-->33,803<!--/pa--> housing units built in 2020 or later.
 
-The 2019–2023 ACS estimates that Pennsylvania has 33,803 housing 
-units built in 2020 or later.
+However, the ACS collects survey responses continuously over five years, rather than counting all housing units at the end of 2023. Respondents surveyed earlier in the period would have observed fewer newly constructed homes than those surveyed later. A household surveyed in mid-2020 would only observe homes constructed during the first six months of 2020, while a household surveyed in mid-2023 could observe homes constructed over the previous three and a half years.
 
-However, the ACS collects survey responses continuously over five 
-years, rather than counting all housing units at the end of 2023. 
-Respondents surveyed earlier in the period would have observed 
-fewer newly constructed homes than those surveyed later.
-
-For example, a household surveyed in mid-2020 would only observe 
-homes constructed during the first six months of 2020, while a 
-household surveyed in mid-2023 could observe homes constructed 
-over the previous three and a half years.
-
-Assuming construction occurs at a constant pace and survey years 
-are weighted equally:
+Assuming construction occurs at a constant pace and survey years are weighted equally:
 
 | Survey year | Years of construction since January 2020 that could be observed |
 |---|---:|
@@ -103,146 +84,111 @@ are weighted equally:
 | 2023 | 3.5 |
 | **Average** | **1.6** |
 
-On average, the pooled ACS estimate therefore represents 
-approximately 1.6 years of construction activity under our 
-assumptions.
+On average, the pooled ACS estimate represents about 1.6 years of construction. We divide each county's recent construction by 1.6 to estimate a yearly pace. For Pennsylvania the counties sum to <!--pa:builtPerYear-->21,127<!--/pa--> homes a year.
 
-To estimate annual housing construction, we divide the reported 
-number of recently constructed homes by 1.6.
+#### Step 2: Turn construction into homes per added resident
 
-$$
-\text{Annual gross additions} = \frac{33,803}{1.6}
-\approx 21,127
-$$
-
-We estimate that Pennsylvania adds approximately 21,127 housing 
-units annually before accounting for housing losses.
-
-#### Step 2: Project gross housing additions over five years
-
-We assume that the estimated annual construction pace continues 
-over the next five years.
+For each county, we divide the yearly pace by the residents it added each year between the July 2020 and July 2023 Census population estimates. This is the number of homes built for each added resident.
 
 $$
-\text{Five-year gross additions} =
-\frac{33,803}{1.6} \times 5
-\approx 105,634
+\text{Homes per added resident} = \frac{\text{Built 2020 or later} \div 1.6}{(\text{Population}_{2023} - \text{Population}_{2020}) \div 3}
 $$
 
-This represents the total number of newly constructed housing 
-units before accounting for any housing units lost.
+Both measures cover roughly the same years. Built-2020-or-later homes span January 2020 to the 2023 survey year, and the population change spans July 2020 to July 2023.
 
-#### Step 3: Estimate housing losses
+#### Step 3: Project gross housing additions over five years
 
-Not all existing housing units remain in the housing stock 
-indefinitely. Housing units may be lost through demolition, 
-natural disasters, deterioration, conversion to non-residential 
-uses or the removal of manufactured homes.
-
-TBD with new AHS method. We assume that 0.2% of the starting housing stock is lost each year.
-
-| Input | Default value | Source |
-|---|---:|---|
-| Starting housing stock | 5,779,663 | ACS B25001 |
-| Annual housing loss rate | 0.2% | Model assumption |
-| Projection period | 5 years | Model assumption |
-
-Annual housing losses are calculated as:
+We project the residents each county will add over the next five years. We take the county's average yearly growth rate between the July 2020 and July 2025 estimates and compound it for five years from the 2025 population.
 
 $$
-\text{Annual losses} = 5,779,663 \times 0.002
-\approx 11,559
+g = \left(\frac{\text{Population}_{2025}}{\text{Population}_{2020}}\right)^{1/5} - 1
 $$
 
-Five-year housing losses are calculated as:
-
 $$
-\text{Five-year losses} =
-5,779,663 \times 0.002 \times 5
-\approx 57,797
+\text{Residents added} = \text{Population}_{2025} \times \left((1+g)^5 - 1\right)
 $$
 
-We apply the loss rate to the starting housing stock each year, 
-rather than recalculating it based on changes in the housing stock.
-
-#### Step 4: Calculate net baseline housing growth
-
-We subtract estimated housing losses from projected gross housing 
-additions to determine how much the overall housing stock is 
-expected to grow over five years.
-
 $$
-\text{Net baseline additions} =
-\text{Gross additions} - \text{Housing losses}
+\text{Five-year gross additions} = \text{Homes per added resident} \times \text{Residents added}
 $$
 
-The Pennsylvania benchmark results are summarized below:
+When a county's projected growth matches its recent growth, this gives nearly the same answer as five years of the recent building pace. It differs where growth has sped up or slowed since 2023.
+
+A county that lost residents in either period has no meaningful homes-per-resident ratio, and it can still build homes. Those counties keep the recent building pace: five times the yearly pace from Step 1. In Pennsylvania, <!--pa:populationCounties-->0<!--/pa--> of <!--pa:counties-->67<!--/pa--> counties use population growth and <!--pa:paceCounties-->67<!--/pa--> keep the building pace. The tool shows which method each county uses under "Inside the model" and in the CSV report.
+
+Statewide, five-year gross additions are <!--pa:gross-->105,634<!--/pa-->.
+
+#### Step 4: Estimate housing losses
+
+Not all existing housing units remain in the housing stock. Housing units may be lost through demolition, natural disasters, deterioration, conversion to non-residential uses or the removal of manufactured homes.
+
+We measure losses with the AHS and apply them to the ACS stock. Both surveys draw their homes from the Census Bureau's Master Address File, but they answer different questions:
+
+- **The AHS follows the same homes over time.** It can see a specific home disappear between one survey and the next. That makes it the national source for homes lost. It publishes these counts only for the nation and its four Census regions.
+- **The ACS draws a new sample of homes every year.** It cannot follow one home, so it cannot count losses. It does report the stock, and the age and type of homes, for every county and tract.
+
+So we take the regional loss rate from the AHS and apply it to the ACS stock, which goes down to census tracts.
+
+**Regional net loss rate.** For each region, we take homes permanently lost between the 2015 and 2017 surveys (demolished, destroyed, moved or merged) and subtract homes that joined the stock in other ways (a mobile home moved in, a house split in two). A home that moves or is split is counted once on each side, so counting losses alone would overstate them. We divide by the 2015 stock and by the two years between surveys.
+
+| Region | Stock in 2015 | Permanently lost | Added in other ways | Net loss per year |
+| --- | ---: | ---: | ---: | ---: |
+| Northeast | 23,783,100 | 207,600 | 84,400 | 0.259% |
+| Midwest | 29,552,500 | 201,200 | 90,200 | 0.188% |
+| South | 51,890,500 | 447,000 | 256,800 | 0.183% |
+| West | 29,563,900 | 135,200 | 71,600 | 0.108% |
+
+Losses come from forward-looking Table A, homes added in other ways from backward-looking Table A. These are the same figures Chloe's version of the tool uses.
+
+**Local adjustment.** Older homes, apartments and mobile homes are lost more often. The AHS reports permanent loss rates by year built and by type of building. We weight those rates by each county's mix of homes in ACS B25034 (year built) and B25024 (units in structure), and compare the result with the same calculation for the county's whole region. A county scoring 1.1 is 10% more likely than its region to lose a home. We multiply the regional rate by this ratio. Age and type are treated as independent.
+
+| Built | Permanently lost per year | | Type | Permanently lost per year |
+| --- | ---: | --- | --- | ---: |
+| 2010 or later | 0.27% | | Detached house | 0.24% |
+| 2000s | 0.28% | | Attached house | 0.33% |
+| 1990s | 0.23% | | Apartment, 2 or more homes | 0.47% |
+| 1980s | 0.27% | | Mobile home and other | 1.28% |
+| 1970s | 0.34% | | | |
+| 1960s | 0.40% | | | |
+| 1950s | 0.23% | | | |
+| 1940s | 0.57% | | | |
+| Before 1940 | 0.73% | | | |
+
+HUD's year-built rows repeat two labels. Read in order, they are the 1940s and the 1930s, and we pool 1939 and earlier as "Before 1940". Homes built 2020 or later join the 2010-or-later row.
+
+$$
+\text{Five-year losses} = 5 \times \text{Stock} \times \text{Regional net rate} \times \frac{\text{County risk score}}{\text{Region risk score}}
+$$
+
+Pennsylvania is in the Northeast, with a regional net rate of <!--pa:regionRate-->0.259%<!--/pa--> a year. After the local adjustment, Pennsylvania's counties lose <!--pa:lossPerYear-->14,970<!--/pa--> homes a year, or <!--pa:lossRate-->0.259%<!--/pa--> of the stock, and <!--pa:loss-->74,849<!--/pa--> over five years. We apply the rate to the starting stock each year rather than to a shrinking stock.
+
+#### Step 5: Calculate net baseline housing growth
 
 | Calculation | Estimated housing units |
 |---|---:|
-| Starting housing stock | 5,779,663 |
-| Annual gross additions | 21,127 |
-| Annual housing losses | 11,559 |
-| Five-year gross additions | 105,634 |
-| Five-year housing losses | 57,797 |
-| **Five-year net housing additions** | **47,838** |
-| **Percentage growth in housing stock** | **0.83%** |
+| Starting housing stock | <!--pa:units-->5,779,663<!--/pa--> |
+| Yearly construction pace | <!--pa:builtPerYear-->21,127<!--/pa--> |
+| Five-year gross additions | <!--pa:gross-->105,634<!--/pa--> |
+| Five-year housing losses | <!--pa:loss-->74,849<!--/pa--> |
+| **Five-year net housing additions** | **<!--pa:baseline.net-->+30,786<!--/pa-->** |
+| **Percentage growth in housing stock** | **<!--pa:growth-->0.53%<!--/pa-->** |
 
-Calculations use unrounded values before rounding the final results.
-
-We apply this methodology independently to each county before 
-aggregating the results to the state level.
-
-The model allows for negative housing growth. If a county loses 
-more housing units than it constructs, its projected housing 
-stock will decline.
+Calculations use unrounded values before rounding the final results. We apply this method to each county before adding up to the state. The model allows negative growth. If a county loses more homes than it builds, its projected stock declines. Census tracts and county subdivisions use their own construction and stock with their county's growth ratio and loss adjustment.
 
 #### Rationale and limitations
 
-We selected this methodology because the ACS provides standardized 
-housing stock and year-built estimates across both urban and rural 
-geographies. This allows us to estimate baseline housing production 
-using a consistent approach, including in smaller communities.
+We selected this method because the ACS provides standardized housing stock and year-built estimates across urban and rural places, the AHS measures losses by following the same homes, and Census population estimates are the official yearly county series.
 
-However, there are several limitations to this approach:
+- **Recent construction is estimated rather than directly observed.** ACS B25034 counts existing homes by year built. Homes built and then removed are missed.
+- **The 1.6-year adjustment is an approximation.** It assumes a constant pace, equally weighted survey years and responses at mid-year.
+- **Population estimates are estimates.** Census revises them each year. A county with very small population growth can show a large number of homes per added resident, because the denominator is small.
+- **Homes per added resident are held fixed.** We do not model how interest rates, costs or rules change the link between residents and construction.
+- **Loss rates are regional and from 2015–2017.** They cannot show a local demolition program, a disaster or change since 2017. The 2017–2019 tables were withdrawn by HUD. The test range of half to one and a half times the rate covers part of this.
+- **The local adjustment treats age and type as independent.** Places with many mobile homes may show too much loss, because part of that loss is homes being moved.
+- **ACS estimates are subject to sampling error,** especially for recent construction in small places.
+- **The starting stock is a five-year period estimate,** not a count at a precise date.
 
-- **Recent construction is estimated rather than directly observed.**
-  ACS B25034 measures the number of existing homes by year built. 
-  It is not a direct record of annual construction completions. 
-  Homes constructed and subsequently removed from the housing stock 
-  may not be captured.
-
-- **The 1.6-year adjustment is an approximation.** We assume that 
-  construction occurs at a constant pace throughout the observation 
-  period, that survey years are weighted equally and that responses 
-  occur at the midpoint of each year. Actual construction activity, 
-  survey timing and survey weights may differ from these assumptions.
-
-- **Future construction is assumed to follow recent historical trends.**
-  We do not explicitly model changes in interest rates, construction 
-  costs, housing demand, economic conditions, population growth or 
-  development regulations that could affect future construction.
-
-- **Housing losses are assumed rather than directly measured.**
- TBD updated with new loss calcs from AHS
-
-- **ACS estimates are subject to sampling error.** Estimates of 
-  recently constructed housing units may be particularly unreliable 
-  in smaller communities with limited construction activity.
-
-- **The starting housing stock is a five-year period estimate.**
-  The 2019–2023 ACS does not represent an exact housing count as 
-  of the end of 2023. Consequently, our projection represents a 
-  hypothetical five-year continuation of recent construction 
-  patterns rather than a forecast tied to a precise calendar date.
-
-Our baseline is intended to provide a consistent reference point 
-against which the potential impact of different housing policy 
-interventions can be compared.
-
-A more refined baseline could incorporate Building Permits Survey 
-data, construction completion rates, manufactured housing shipment 
-data and geographically differentiated housing loss estimates.
+The baseline is a consistent reference point for comparing policies, not a forecast.
 
 **Calculations for ADU Build**
 ### ADU Scenario Calculations
@@ -351,9 +297,10 @@ Where:
 The maximum function prevents the required loan principal from becoming 
 negative if the subsidy exceeds the financing requirement.
 
-We retained the team's original high-cost construction assumption of 
-\$600 per square foot rather than presenting it as an observed local 
-ADU construction cost. The original workbook used a 400-square-foot 
+We use \$600 per square foot as a cautious, high cost. It is not an 
+observed local ADU cost: California's statewide median was \$250 per 
+square foot in a 2021 survey of ADU owners 
+([Terner Center](https://ternercenter.berkeley.edu/blog/cci-adu-survey)). The original workbook used a 400-square-foot 
 example; we increased this to 600 square feet to align with the 
 challenge specification.
 
@@ -886,11 +833,11 @@ The Pennsylvania benchmark results are summarized below.
 | Homes passing the physical suitability screen | 1,424,717 |
 | Homes passing combined physical and financial screens | 89,505 |
 | Additional ADUs at 2% five-year uptake | 1,790 |
-| Baseline net housing production over five years | 47,838 |
-| Total net housing production under the ADU scenario | 49,628 |
+| Baseline net housing production over five years | <!--pa:baseline.net-->+30,786<!--/pa--> |
+| Total net housing production under the ADU scenario | <!--pa:adu.net-->+32,576<!--/pa--> |
 
 Under our benchmark assumptions, the ADU scenario increases 
-five-year net housing production by approximately 3.7% relative 
+five-year net housing production by approximately <!--pa:adu.share-->5.8%<!--/pa--> relative 
 to the baseline.
 
 We calculate the scenario independently for each county before 
@@ -1252,8 +1199,8 @@ detailed local data become available.
 | Input | Setting | Test limits | Why this choice |
 | --- | --- | --- | --- |
 | [Radius around major stops](https://www.transit.dot.gov/regulations-and-guidance/transportation-planning/nci-charrette-system-guide-transit-oriented) | 0.5 miles | 0.25 miles to 1 miles | FTA uses a typical half-mile walk. Compare half and double that radius. Straight-line proximity cannot capture barriers. |
-| [Net extra homes per lot](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 2 units | 1 units to 3 units | Use greater height or floor area to allow three homes in place of one. Compare two through four total. This assumes the added capacity is used where redevelopment occurs. |
-| [Additional redevelopment](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 1% | 0.5% to 2% | The team assumes one extra redevelopment per hundred nearby lots in five years. Test half and double for unknown zoning and demand. |
+| Net extra homes per lot | 2 units | 1 units to 3 units | Two extra homes per redeveloped lot. Test one to three. |
+| [Additional redevelopment](https://www.lewis.ucla.edu/2025/07/30/95-low-rise-multifamily-with-tobias-peter) | 1% | 0.5% to 2% | One percent of lots near stations redevelop in five years. Seattle's rezoned low-rise areas grew about 2.5% a year, and other cases 1% to 2.5% (UCLA Lewis Center, 2025). Test half and double. |
 
 Permit enough additional height or floor area near major stations for three dwellings where there was one. The scenario counts only the two net additional homes on a redeveloped lot. Actual building envelopes, current zoning, parking, setbacks and financing are unknown.
 
@@ -1269,14 +1216,14 @@ Eight counties have 583 qualifying locations. Another 46 have stop records but n
 
 | Input | Setting | Test limits | Why this choice |
 | --- | --- | --- | --- |
-| [Market cap rate](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 5.5% | 5% to 6% | The team’s assumed annual income yield. Stress a half percentage point on either side to test financing conditions. |
-| [Development premium](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 1.5% | 1% to 2% | Add a return premium for development risk. Test half a point either side of the team’s default. |
-| [Occupied share](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 95% | 90% to 100% | Assume one in twenty units vacant. Test full occupancy and twice that vacancy. |
-| [Operating expense share](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/index.html#L126-L145) | 35% | 25% to 45% | Costs absorb about one third of collected rent in the original example. Vary by ten points. |
+| [Market cap rate](https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf) | 5.5% | 5% to 6% | US apartment cap rates averaged 5.8% in early 2026 (CBRE). Test half a point either way. |
+| [Development premium](https://www.mmcginvest.com/post/from-pro-forma-to-value-converting-development-cash-flows-into-a-defensible-feasibility-study) | 1.5% | 1% to 2% | Developers usually aim for 1.5 to 2 points above the market cap rate (MMCG, an industry source). Test 1 to 2. |
+| [Occupied share](https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf) | 95% | 90% to 100% | US apartment vacancy was 4.8% in early 2026 (CBRE). Test 90% to 100%. |
+| [Operating expense share](https://www.naahq.org/sites/default/files/2022-10/2021%20Income_Expense%20IQ%20Executive%20Summary.pdf) | 35% | 25% to 45% | With 95% occupancy, a 35% cost share leaves 62% of rent as income. The industry average was 60% of potential rent in 2021 (National Apartment Association). Test 25% to 45%. |
 | [Permit valuation multiplier](https://www.census.gov/construction/bps/methodology.html) | 1× | 0.75× to 1.25× | BPS valuation is a cost proxy. Stress a quarter below and above it because estimates can differ from actual costs. Keep the original nominal dollars. |
-| [Other soft costs](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/main.js#L272-L285) | $0/unit | $0/unit to $50,000/unit | Treat the team’s original $50,000 soft-cost line as the fee itself. Test up to an equal amount of additional non-fee costs. Land is omitted. |
-| [Development fees](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | $50,000/unit | Fixed | Required fee before reform across all major categories. Local charges may differ. |
-| [Reduction in fees](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/033019189d5db91c072a2f479b1a6229ef0a13f6/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | $25,000/unit | Fixed | The benchmark halves $50,000. A different reduction is an exploratory variant. |
+| Other soft costs | $0/unit | $0/unit to $50,000/unit | Land and other costs beyond the permit value and fees. Zero keeps the permit value as the whole construction cost. Test up to $50,000 per home. |
+| [Development fees](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | $50,000/unit | Fixed | Required fee before reform across all major categories. Local charges may differ. |
+| [Reduction in fees](https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/CHALLENGE_SPEC.md#benchmark-policy-scenarios) | $25,000/unit | Fixed | The benchmark halves $50,000. A different reduction is an exploratory variant. |
 | [Rental opportunity multiplier](https://api.census.gov/data/2023/acs/acs5/groups/B25032.html) | 1× | 0.5× to 1.5× | Use projected construction times renter share as a reference pool of proposals. Half and one-and-a-half times that pool test its uncertain scale. Census measures tenure only. |
 
 ## 2.3.2 Development Fee Reduction Scenario Calculations
@@ -2122,21 +2069,21 @@ the following results:
 | Feasible rent share before reform | 13.9% |
 | Feasible rent share after reform | 20.5% |
 | Increase in feasible rent share | Approximately 6.6 percentage points |
-| Estimated rental development opportunity pool | 6,574 |
-| Estimated additional housing units | 435 |
+| Estimated rental development opportunity pool | <!--pa:phl.pool-->6,574<!--/pa--> |
+| Estimated additional housing units | <!--pa:phl.fees-->435<!--/pa--> |
 
 Using the displayed rounded values:
 
 $$
 \Delta H_{\text{fee}} =
-6,574 \times (0.205-0.139)
+<!--pa:phl.pool-->6,574<!--/pa--> \times (0.205-0.139)
 $$
 
 $$
-\Delta H_{\text{fee}} \approx 434
+\Delta H_{\text{fee}} \approx <!--pa:phl.rough-->434<!--/pa-->
 $$
 
-The model calculates 435 additional housing units using the
+The model calculates <!--pa:phl.fees-->435<!--/pa--> additional housing units using the
 underlying unrounded values.
 
 We calculate the development fee reduction scenario independently
@@ -2147,7 +2094,9 @@ This allows us to account for geographic differences in construction
 costs, rental income distributions, renter shares and baseline
 housing production.
 
-Across Pennsylvania, our benchmark methodology estimates 2,532
+Philadelphia's pool uses the <!--pa:phl.method-->recent building pace<!--/pa--> for gross additions (baseline Step 3).
+
+Across Pennsylvania, our benchmark methodology estimates <!--pa:fees.delta-->+2,532<!--/pa-->
 additional housing units resulting from the development fee
 reduction.
 
@@ -2175,24 +2124,24 @@ The Pennsylvania benchmark results are summarized below:
 
 | Calculation stage | Estimated housing units |
 |---|---:|
-| Baseline net housing production over five years | 47,838 |
-| Additional housing units resulting from fee reduction | 2,532 |
-| Total net housing production under fee reduction scenario | 50,370 |
+| Baseline net housing production over five years | <!--pa:baseline.net-->+30,786<!--/pa--> |
+| Additional housing units resulting from fee reduction | <!--pa:fees.delta-->+2,532<!--/pa--> |
+| Total net housing production under fee reduction scenario | <!--pa:fees.net-->+33,318<!--/pa--> |
 
 The estimated percentage increase in housing production relative
 to the baseline is:
 
 $$
-\frac{2,532}{47,838} \times 100 \approx 5.3\%
+\frac{\text{Fee-cut additions}}{\text{Baseline net additions}} \times 100
 $$
 
 Under our benchmark assumptions, reducing development fees by
 \$25,000 per housing unit increases projected five-year net
-housing production in Pennsylvania by approximately 5.3%
+housing production in Pennsylvania by approximately <!--pa:fees.share-->8.2%<!--/pa-->
 relative to the baseline.
 
 This represents an increase in the modeled number of net
-additional housing units over five years, rather than a 5.3%
+additional housing units over five years, rather than the same
 increase in the overall existing housing stock.
 
 The estimated production increase is conditional on our
@@ -2899,9 +2848,11 @@ pipeline analysis or housing affordability assessments.
 
 | Source and vintage | Access and terms | Preparation and limitations |
 | --- | --- | --- |
-| Census [ACS tables](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/), 2019–2023 | 2026-12-12 · Public domain | Join B25001, B25034, B25024, B25032, B25076–78, B25081, B25118 and B25056 by geographic code. Keep observed zeros. Suppressed cells and partial distributions remain missing. Small samples can be noisy. |
+| Census [ACS tables](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/), 2019–2023 | 2026-12-12 · Public domain | Join B25001, B25034 (including every year-built group), B25024 (every structure type), B25032, B25076–78, B25081, B25118 and B25056 by geographic code. Keep observed zeros. Suppressed cells and partial distributions remain missing. Small samples can be noisy. |
 | Census [ACS labels](https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/documentation/Geos20235YR.txt), 2023 release | 2026-12-12 · Public domain | Match names to 11-digit tract and 10-digit subdivision codes. Names alone can repeat across counties. |
 | Census [historical ACS](https://www2.census.gov/programs-surveys/acs/summary_file/2018/prototype/5YRData/), 2014–2018 | 2026-12-12 · Public domain | Link B25001 stock and B25034 recent builds by county. Survey conditions can differ between periods. |
+| HUD [American Housing Survey, Components of Inventory Change](https://www.huduser.gov/portal/datasets/cinch/cinch15/National-Report.pdf), 2015–2017 | 2026-12-17 · Public domain | Regional permanent losses, homes added in other ways and 2015 stock, and loss rates by year built and type of building, typed into assumptions.json. HUD withdrew the 2017–2019 report for a coding error. |
+| Census [population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv), Vintage 2025 | 2026-12-18 · Public domain | July 1 county population for 2020, 2023 and 2025. Pinned by checksum on first download. Estimates are revised each year. |
 | [2020 Census rural counts](https://www2.census.gov/geo/docs/reference/ua/2020_UA_COUNTY.xlsx), Sept. 2023 update | 2026-12-12 · Public domain | Divide rural by total county population. A fixed 2020 classification can miss changes over time. |
 | Census [Building Permits Survey](https://www2.census.gov/econ/bps/County/), 2021–2025 | 2026-12-12 · Public domain | Divide pooled valuations by authorized units for each county and building size. Permit values can differ from actual costs. |
 | USDOT BTS [National Transit Map Stops](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0), Sept. 23, 2026 | 2026-12-12 · [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | Filter rail records, merge nearby platforms and count stations by county. Feeds may omit service. Counts cannot show frequency or walking access. |
@@ -2917,25 +2868,25 @@ We use public aggregate statistics and station locations. Linking small groups t
 
 For each policy vary one setting at a time, holding others and the baseline fixed. Recalculate the statewide sum at each common setting. Include the current estimate and tested endpoints. For the fee calculation, also test interior settings where either rent threshold crosses a bracket boundary in any county. Between successive crossings the total is linear in the changing input or its reciprocal, so it cannot have a larger interior peak there. The tornado chart orders inputs by the absolute difference between endpoint results. An interior peak may extend beyond those endpoints.
 
-- Annual losses of 0.1% to 0.3% move baseline growth from 76,736 to 18,939.
+- Losses at half to one and a half times the AHS rate move baseline growth from <!--pa:baseline.lossScale.low-->68,210<!--/pa--> to <!--pa:baseline.lossScale.high-->-6,639<!--/pa-->.
 - ADU cost of $300 to $750 per square foot moves additions from 9,588 to 808. Increasing uptake from 2% to 3% alone puts ADUs above the default fee effect.
 - Transit redevelopment of 0.5% to 2% moves additions from 5,296 to 21,185. Combining the lower rate with a quarter-mile radius gives 2,150, below the default fee effect.
-- Moving permit valuations from 75% to 125% gives 4,088 to 1,261 extra homes. Scaling the assumed proposal pool from 0.5 to 1.5 times its starting value gives 1,266 to 3,798.
+- Moving permit valuations from 75% to 125% gives <!--pa:fees.hardScale.low-->4,088<!--/pa--> to <!--pa:fees.hardScale.high-->1,261<!--/pa--> extra homes. Scaling the assumed proposal pool from 0.5 to 1.5 times its starting value gives <!--pa:fees.rentalPoolScale.low-->1,266<!--/pa--> to <!--pa:fees.rentalPoolScale.high-->3,798<!--/pa-->.
 
 Thirty-six counties use their multifamily proxy. Thirty use all building types. Cameron has no authorized units in the annual files and uses the $139,252 statewide proxy. Zero permits recorded cannot establish zero construction. The 31 fallback counties represent 10,019 of 151,882 authorized units. In Carbon County, 17 multifamily units imply $149,348 each, below the sample minimum. Its all-type proxy is $281,100. Switching to the small sample changes the county fee effect from zero to about half a unit. The [policy comparison](POLICY_SCENARIO_COMPARISON.md) shows the statewide effect of such substitutions.
 
 ## Historical check and known limitations
 
-Apply the same baseline rule to the 2014–18 ACS using homes built since 2014 and 2.5 exposure years. Compare with the change in total housing units between the 2014–18 and 2019–23 ACS periods. The earlier stock was 5,673,599 homes and the recent-build count was 46,795. The model predicted 36,854 net additions. The later stock estimate was 106,064 higher, a shortfall of 69,210 homes or 1.22 percentage points of starting stock.
+Apply the same baseline rule to the 2014–18 ACS using homes built since 2014 and 2.5 exposure years. Compare with the change in total housing units between the 2014–18 and 2019–23 ACS periods. The earlier stock was 5,673,599 homes and the recent-build count was 46,795. The model predicted <!--pa:hist.predicted-->20,115<!--/pa--> net additions, using the AHS loss rate for Pennsylvania's homes. The later stock estimate was <!--pa:hist.actual-->106,064<!--/pa--> higher, a shortfall of <!--pa:hist.shortfall-->85,949<!--/pa--> homes or <!--pa:hist.points-->1.51<!--/pa--> percentage points of starting stock. The check covers the building pace and loss rate. It cannot test the population step, because the snapshot has no population estimates for the 2014–18 period.
 
 Each county has equal weight in the following comparison. A county is rural when at least half its population was rural in 2020. Error is predicted minus observed growth in percentage points. Mean absolute error ignores the sign. The no-change comparison always predicts zero growth.
 
 | Group | Counties | Mean signed error | Mean absolute error | No-change absolute error |
 | --- | --- | --- | --- | --- |
-| Urban | 32 | −0.53 | 2.30 | 2.83 |
-| Rural | 35 | +4.61 | 4.86 | 4.69 |
+| Urban | <!--pa:hist.urban.n-->32<!--/pa--> | <!--pa:hist.urban.signed-->−0.82<!--/pa--> | <!--pa:hist.urban.abs-->2.36<!--/pa--> | <!--pa:hist.urban.flat-->2.83<!--/pa--> |
+| Rural | <!--pa:hist.rural.n-->35<!--/pa--> | <!--pa:hist.rural.signed-->+4.32<!--/pa--> | <!--pa:hist.rural.abs-->4.60<!--/pa--> | <!--pa:hist.rural.flat-->4.69<!--/pa--> |
 
-The model did better than no change in urban counties and slightly worse in rural counties. Equal county weights give small counties more influence than in statewide housing totals. This single comparison tests a historical baseline. It cannot validate a policy response. We apply no correction fitted to these errors.
+The model beats no change in a group when its mean absolute error is below the no-change error. Equal county weights give small counties more influence than in statewide housing totals. This single comparison tests a historical baseline. It cannot validate a policy response. We apply no correction fitted to these errors.
 
 The ranges omit correlated market shocks, survey margins of error, changes in land price, construction labor constraints and displaced investment. A different station definition, stronger cost evidence or a different estimate of already-permitted development could change the ranking.
 

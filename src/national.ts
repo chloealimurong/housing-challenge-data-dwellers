@@ -8,7 +8,7 @@
 import { geoArea, geoBounds, geoContains } from 'd3-geo'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { loadJSON, type Area, type Local, type Source } from './data'
-import { analyze, constants } from './model'
+import { analyze, constants, lossMix, losses, regionOf, relativeRisk } from './model'
 
 export const endpoints = {
   acs: 'https://api.census.gov/data/2023/acs/acs5',
@@ -40,6 +40,16 @@ const brackets = (table: string, count: number) =>
 const income = brackets('B25118', 11)
 const rent = brackets('B25056', 24)
 export const variables = ['NAME', ...Object.values(fields), ...income, ...rent]
+// Home ages and types for the loss-risk adjustment, requested separately to stay under 50 variables.
+const series = (table: string) => Array.from({ length: 10 }, (_, i) => table + '_' + String(i + 2).padStart(3, '0') + 'E')
+export const mixVariables = [...series('B25034'), ...series('B25024')]
+export function mixOf(raw: Raw | undefined) {
+  if (!raw) return null
+  const values = mixVariables.map((f) => count(raw[f]))
+  return lossMix(values.slice(0, 10), values.slice(10))
+}
+export type Population = { fields: string[]; counties: Record<string, number[]>; source: Source }
+const regionCodes: Record<string, string> = { Northeast: '1', Midwest: '2', South: '3', West: '4' }
 type Raw = Record<string, string | null>
 export type StateChoice = { code: string; name: string }
 export type Station = [number, number]
@@ -297,7 +307,7 @@ export async function railStops(shape: FeatureCollection, signal: AbortSignal) {
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
-function liveSources(costs: Costs): Source[] {
+function liveSources(costs: Costs, people: Population | null): Source[] {
   const accessed = today()
   const census = 'U.S. Census Bureau, public domain federal data'
   return [
@@ -341,8 +351,24 @@ function liveSources(costs: Costs): Source[] {
       terms: 'Creative Commons Attribution 3.0 United States',
       notes: 'Rail records only (GTFS 0, 1, 2), with the Pennsylvania station rules. Outside Pennsylvania a county with no rail record counts as zero stations, so missing feeds understate transit gains.',
     },
+    {
+      name: 'American Housing Survey, Components of Inventory Change',
+      url: losses.source,
+      vintage: '2015–2017',
+      accessed: '2026-12-17',
+      terms: 'U.S. Department of Housing and Urban Development, public domain federal data',
+      notes: 'Regional net loss rates, adjusted by each county\'s ACS mix of home ages and types (B25034, B25024) against its region\'s.',
+    },
     { ...costs.source, accessed: costs.source.accessed },
+    ...(people ? [people.source] : []),
   ]
+}
+
+export function populationFor(fips: string, people: Population | null) {
+  const v = people?.counties[fips]
+  if (!v) return { pop2020: null, pop2023: null, pop2025: null }
+  const at = (k: string) => v[people!.fields.indexOf(k)] ?? null
+  return { pop2020: at('pop2020'), pop2023: at('pop2023'), pop2025: at('pop2025') }
 }
 
 export function countyOutlines(code: string, signal: AbortSignal) {
@@ -364,14 +390,22 @@ export function countyOutlines(code: string, signal: AbortSignal) {
 
 export async function loadState(key: string, state: StateChoice, signal: AbortSignal): Promise<Dataset> {
   const within = 'state:' + state.code
-  const [current, old, dhc, outline, costs] = await Promise.all([
+  const region = regionOf(state.code)
+  const [current, old, dhc, outline, costs, mix, regional, people] = await Promise.all([
     census(endpoints.acs, variables, 'county:*', within, key, signal),
     census(endpoints.acsOld, ['B25001_001E', 'B25034_002E'], 'county:*', within, key, signal).catch(() => []),
     census(endpoints.dhc, ['P2_001N', 'P2_003N'], 'county:*', within, key, signal).catch(() => []),
     countyOutlines(state.code, signal),
     loadJSON<Costs>('national-costs.json', signal),
+    census(endpoints.acs, mixVariables, 'county:*', within, key, signal).catch(() => []),
+    region
+      ? census(endpoints.acs, mixVariables, 'region:' + regionCodes[region], '', key, signal).catch(() => [])
+      : Promise.resolve([] as Raw[]),
+    loadJSON<Population>('national-population.json', signal).catch(() => null),
   ])
   if (!current.length) throw fail()
+  const mixBy = new Map(mix.map((r) => [(r.state ?? '') + (r.county ?? ''), mixOf(r)]))
+  const regionMix = mixOf(regional[0])
   const shape: FeatureCollection = {
     type: 'FeatureCollection',
     features: outline.map((f) => orient({ ...f, id: String(f.properties?.GEOID) })),
@@ -406,12 +440,17 @@ export async function loadState(key: string, state: StateChoice, signal: AbortSi
         oldUnits: count(before?.B25001_001E),
         oldBuilt: count(before?.B25034_002E),
         ruralShare: total ? count(rural?.P2_003N) / total : NaN,
+        lossRisk: relativeRisk(mixBy.get(fips) ?? null, regionMix),
+        ...populationFor(fips, people),
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name))
   if (new Set(counties.map((r) => r.fips)).size !== counties.length) throw Error('Repeated county in Census data.')
   const unmatched = counties.filter((r) => !land.has(r.fips)).length
   if (unmatched) notes.push(`${unmatched} counties have no TIGERweb outline, so their transit coverage is unknown.`)
+  if (!regionMix || counties.some((r) => r.lossRisk == null))
+    notes.push('Some home age and type data did not load, so those counties use the regional loss rate without a local adjustment.')
+  if (!people) notes.push('Population estimates did not load, so every county uses the recent building pace.')
   const noCheck = counties.filter((r) => Number.isNaN(r.oldUnits)).length
   if (noCheck) notes.push(`${noCheck} counties have no 2014–18 match, so the baseline check leaves them out.`)
   return {
@@ -419,7 +458,7 @@ export async function loadState(key: string, state: StateChoice, signal: AbortSi
     name: state.name,
     live: true,
     counties,
-    sources: liveSources(costs),
+    sources: liveSources(costs, people),
     reference: analyze(counties),
     shape,
     stations: points,

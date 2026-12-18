@@ -6,8 +6,10 @@ JSON files in data. Neither directory is part of the submission source tree.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
+import os
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +18,8 @@ from urllib.request import urlopen
 
 import openpyxl
 import polars as pl
+
+from .model import loss_mix, relative_risk
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE, DATA = ROOT / ".cache", ROOT / "data"
@@ -26,34 +30,52 @@ BULK = {2018: f"{ACS}/2018/prototype/5YRData/", 2023: f"{ACS}/2023/table-based-S
 GEOGRAPHY = f"{ACS}/2023/table-based-SF/documentation/Geos20235YR.txt"
 BPS = f"{CENSUS}/econ/bps/County/"
 RURAL = f"{CENSUS}/geo/docs/reference/ua/2020_UA_COUNTY.xlsx"
+PEP = f"{CENSUS}/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv"
 YEARS = range(2021, 2026)
 
 # Estimate column numbers. The 2018 prototype and 2023 files use different headers.
 TABLES = {
     "b25001": {"units": 1},
-    "b25034": {"built2020": 2},
+    "b25034": {"built2020": 2, "ageMix": range(2, 12)},
     "b25076": {"p25": 1},
     "b25077": {"p50": 1},
     "b25078": {"p75": 1},
     "b25081": {"ownUnits": 1, "withMort": 2},
     "b25032": {"occupiedUnits": 1, "ownDet": 3, "ownAtt": 4, "renterUnits": 13},
-    "b25024": {"sfDet": 2, "sfAtt": 3},
+    "b25024": {"sfDet": 2, "sfAtt": 3, "typeMix": range(2, 12)},
     "b25118": {"income": range(3, 14)},
     "b25056": {"rent": range(3, 27)},
 }
 HISTORICAL = {"b25001": {"oldUnits": 1}, "b25034": {"oldBuilt": 2}}
 
 
+def pin(name: str, digest: str):
+    """Record a first download of a new source. Review the release, then commit the manifest."""
+    manifest = Path(__file__).with_name("census_sha256.json")
+    HASHES[name] = digest
+    manifest.write_text(json.dumps(HASHES, indent=2) + "\n")
+    print(f"Pinned {name} {digest}", flush=True)
+
+
 def download(url: str, directory: Path, offline: bool = False) -> Path:
-    """Verify both cached and new files. Never accept a partial or revised release."""
+    """Verify both cached and new files. Never accept a partial or revised release.
+
+    A file missing from the manifest is refused unless DWELLERS_PIN=1, which
+    records its digest once. Pinned files are never re-pinned.
+    """
     path = directory / url.rsplit("/", 1)[1]
-    expected = HASHES[path.name]
+    expected = HASHES.get(path.name)
+    if expected is None and os.environ.get("DWELLERS_PIN") != "1":
+        raise ValueError(f"No pinned digest for {path.name}. Run once with DWELLERS_PIN=1, review, commit.")
+
+    def digest(file: Path) -> str:
+        with file.open("rb") as src:
+            return hashlib.file_digest(src, "sha256").hexdigest()
 
     def verified(file: Path) -> bool:
-        with file.open("rb") as src:
-            return hashlib.file_digest(src, "sha256").hexdigest() == expected
+        return expected is None or digest(file) == expected
 
-    if path.exists() and verified(path):
+    if path.exists() and expected is not None and verified(path):
         return path
     if offline:
         raise ValueError(f"Missing or invalid cached file: {path}")
@@ -72,15 +94,17 @@ def download(url: str, directory: Path, offline: bool = False) -> Path:
                 time.sleep(2**attempt)
         if not verified(temp):
             raise ValueError(f"Checksum mismatch for {url}. Review the release before updating the manifest.")
+        if expected is None:
+            pin(path.name, digest(temp))
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
     return path
 
 
-def source(name, url, vintage, notes, files):
+def source(name, url, vintage, notes, files, accessed="2026-12-12"):
     """Access date refers to the pinned bytes used for the challenge snapshot."""
-    return dict(name=name, url=url, vintage=vintage, accessed="2026-12-12",
+    return dict(name=name, url=url, vintage=vintage, accessed=accessed,
                 terms="U.S. Census Bureau, public domain federal data", notes=notes,
                 sha256={file: HASHES[file] for file in files})
 
@@ -94,6 +118,7 @@ def acquire(cache: Path, offline=False):
     files = [(BULK[y] + f, cache / "acs") for y in BULK for f in acs_files(y)]
     files += [(BPS + f"co{y}a.txt", cache / "bps") for y in YEARS]
     files.append((RURAL, cache / "census"))
+    files.append((PEP, cache / "census"))
     with ThreadPoolExecutor(max_workers=4) as workers:
         list(workers.map(lambda task: download(*task, offline=offline), files))
 
@@ -160,6 +185,36 @@ def rural_shares(path: Path):
         raise ValueError("No Pennsylvania population rows")
     counties["42"] = tuple(map(sum, zip(*counties.values())))
     return {fips: rural / total for fips, (total, rural) in counties.items()}
+
+
+def population(path: Path) -> dict[str, tuple[int, int, int]]:
+    """Census population estimates for July 2020, 2023 and 2025, by county FIPS."""
+    years = (2020, 2023, 2025)
+    result = {}
+    with path.open(newline="", encoding="latin-1") as file:
+        for row in csv.DictReader(file):
+            if row["SUMLEV"].strip().zfill(3) != "050":
+                continue
+            fips = row["STATE"].zfill(2) + row["COUNTY"].zfill(3)
+            values = tuple(int(row[f"POPESTIMATE{y}"]) for y in years)
+            if fips in result or min(values) < 0:
+                raise ValueError(f"Invalid population estimate for {fips}")
+            result[fips] = values
+    if len(result) < 3000:
+        raise ValueError("Population estimates look incomplete")
+    return result
+
+
+def region_mix(cache: Path, region: str, states: list[str]):
+    """ACS home ages and types for a Census region: the region row, or its states summed."""
+    prefixes = (f"0200000US{region}|".encode(),) + tuple(f"0400000US{s}|".encode() for s in states)
+    rows = acs_rows(cache / "acs", 2023, prefixes)
+    if rows.get(region, {}).get("ageMix") and rows[region].get("typeMix"):
+        return rows[region]["ageMix"], rows[region]["typeMix"]
+    if any(not rows.get(s, {}).get("ageMix") or not rows[s].get("typeMix") for s in states):
+        raise ValueError(f"Missing ACS home age or type rows for region {region}")
+    return ([sum(x) for x in zip(*(rows[s]["ageMix"] for s in states))],
+            [sum(x) for x in zip(*(rows[s]["typeMix"] for s in states))])
 
 
 def permit_totals(paths):
@@ -234,6 +289,12 @@ def build(cache: Path, minimum: int):
     permit_files = [f"co{y}a.txt" for y in YEARS]
     totals, national = permit_totals([cache / "bps" / f for f in permit_files])
     prices = costs(totals, national, minimum)
+    people = population(cache / "census" / PEP.rsplit("/", 1)[1])
+    config = json.loads((ROOT / "assumptions.json").read_text(encoding="utf-8"))
+    region_codes = {"Northeast": "1", "Midwest": "2", "South": "3", "West": "4"}
+    name = next(n for n, r in config["losses"]["regions"].items() if "42" in r["states"])
+    region_age, region_type = region_mix(cache, region_codes[name], config["losses"]["regions"][name]["states"])
+    region = loss_mix(region_age, region_type)
     if len(current) != 68 or not current.keys() == old.keys() == rural.keys() == prices.keys():
         raise ValueError("Expected Pennsylvania and all 67 matching county FIPS in every dataset")
     rows = {}
@@ -241,7 +302,13 @@ def build(cache: Path, minimum: int):
         estimates = current[fips] | old[fips]
         if None in estimates.values():
             raise ValueError(f"Missing ACS input at {fips}. Check source coverage.")
-        rows[fips] = dict(fips=fips, ruralShare=rural[fips], **estimates, **prices[fips])
+        age, kind = estimates["ageMix"], estimates["typeMix"]
+        pop = people.get(fips) if len(fips) == 5 else tuple(map(sum, zip(*(v for k, v in people.items() if k[:2] == "42"))))
+        if pop is None:
+            raise ValueError(f"No population estimate for {fips}")
+        rows[fips] = dict(fips=fips, ruralShare=rural[fips], **estimates, **prices[fips],
+                          lossRisk=relative_risk(loss_mix(age, kind), region),
+                          pop2020=pop[0], pop2023=pop[1], pop2025=pop[2])
     sources = [
         source("American Community Survey", BULK[2023], "2019–2023",
                "Five-year estimates of housing, structure, ownership, income, value and contract rent. "
@@ -252,13 +319,19 @@ def build(cache: Path, minimum: int):
                "Five-year housing stock and homes built since 2014 for the baseline check.", acs_files(2018)),
         source("Census county urban and rural population", RURAL, "2020 Census",
                "Rural population divided by total population for each county.", ["2020_UA_COUNTY.xlsx"]),
+        source("Census population estimates", PEP, "Vintage 2025",
+               "July 1 resident population for 2020, 2023 and 2025, for the population-based growth step.",
+               [PEP.rsplit("/", 1)[1]], accessed="2026-12-18"),
+        source("American Housing Survey, Components of Inventory Change", config["losses"]["source"], "2015–2017",
+               "Regional net loss rates and loss rates by home age and type, typed into assumptions.json.", []),
         source("Building Permits Survey", BPS, "2021–2025",
                f"Permit value per unit for buildings with five or more homes if at least {minimum} "
                "units qualify. Otherwise use all building types, then state or national data. "
                "Pooled nominal valuations can differ from actual costs.", permit_files),
     ]
     mapping = {fips: row["hardCost"] for fips, row in rows.items()} | {"US": national}
-    return dict(statewide=rows.pop("42"), counties=list(rows.values()), sources=sources), mapping
+    return dict(statewide=rows.pop("42"), counties=list(rows.values()), sources=sources,
+                lossRegion=dict(name=name, ageMix=region_age, typeMix=region_type)), mapping
 
 
 def write_json(path, payload):

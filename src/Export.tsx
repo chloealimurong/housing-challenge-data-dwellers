@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FileSpreadsheet, Image, FileCode2, FileText } from 'lucide-react'
 import type { FeatureCollection } from 'geojson'
 import { openBrief } from './Brief'
-import { backtest, constants, specs, type Params, type Scenario } from './model'
+import { backtest, breakdown, constants, specs, type Params, type Scenario } from './model'
 import {
   evaluate,
   full,
@@ -93,12 +93,15 @@ export function reportCSV(a: Report) {
       'Predicted growth %',
       'Observed growth %',
       'Error (points)',
+      'Growth method',
+      'Yearly loss rate %',
       'Data note',
     ],
   )
   function add(scope: string, area: Area | null, r: Results) {
     const units = area?.units ?? a.rows.reduce((n, c) => n + c.units, 0)
     const b = area && !area.geoid ? backtest(area, a.p) : null
+    const detail = area && !area.unavailable ? breakdown(area, a.p) : null
     for (const k of scenarios) {
       const x = r[k]
       lines.push([
@@ -127,6 +130,8 @@ export function reportCSV(a: Report) {
         b ? b.predicted * 100 : null,
         b ? b.actual * 100 : null,
         b ? b.error * 100 : null,
+        detail?.growthMethod === 'population' ? 'Population estimates' : detail ? 'Recent building pace' : null,
+        detail ? detail.lossRate * 100 : null,
         area?.missing?.join(' / ') ||
           (area?.geoid?.length === 10 && k === 'tod' && x
             ? 'County station proxy'

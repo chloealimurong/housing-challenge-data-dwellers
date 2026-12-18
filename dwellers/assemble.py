@@ -25,7 +25,7 @@ def assemble(census, geography):
     if any(r is None or not math.isfinite(r['net']) for r in reference.values()):
         raise ValueError('A benchmark is unavailable. Keep the last complete snapshot.')
     return dict(counties=counties, statewide=census['statewide'], reference=reference,
-                sources=census['sources'] + geography['sources'])
+                sources=census['sources'] + geography['sources'], lossRegion=census.get('lossRegion'))
 
 
 if __name__ == '__main__':
