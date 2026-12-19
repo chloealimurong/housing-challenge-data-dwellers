@@ -2,7 +2,7 @@
 
 How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick, year-by-year estimate for any US state, county, or city/town.
 
-**Live tool:** [add link]
+**Live tool:** https://chloealimurong.github.io/housing-challenge-data-dwellers/
 **Team:** Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano
 
 ## What it does
@@ -31,9 +31,19 @@ You need a free [Census API key](https://api.census.gov/data/key_signup.html) an
    python3 -m http.server 8000
    ```
 
-3. Go to `https://chloealimurong.github.io/housing-challenge-data-dwellers/` and paste your key.
+3. Go to `http://localhost:8000` and paste your key.
 
 Opening `index.html` by double-clicking won't load the files in `data/`, so use the server. Your key is saved only in your browser and is sent only to the Census API. Don't add it to the code.
+
+## Run the tests
+
+You need [Node](https://nodejs.org/) 20 or later. There is nothing to install.
+
+```
+bash scripts/test.sh
+```
+
+GitHub runs the same tests on every push.
 
 ## How to use it
 
@@ -68,8 +78,12 @@ Opening `index.html` by double-clicking won't load the files in `data/`, so use 
 | `R/fred.R` | Refreshes the FRED file |
 | `R/bps_hard_cost.R` | Made the current permit file |
 | `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
-| `MODEL_AND_ASSUMPTIONS.md` | How the model works, its assumptions and limits |
-| `DATA_PROVENANCE.md` | Data sources and licenses |
+| `tests/`, `scripts/test.sh` | Automated tests |
+| `package.json` | Lists the libraries the page loads, so GitHub can track them |
+| `docs/MODEL_AND_ASSUMPTIONS.md` | How the model works, its assumptions and limits |
+| `docs/POLICY_SCENARIO_COMPARISON.md` | How the policies compare in Pennsylvania |
+| `docs/DATA_PROVENANCE.md` | Data sources and licenses |
+| `docs/DISCLOSURES.md` | AI tools, services and library licenses |
 
 The R scripts need the `jsonlite` package. Run them from the project folder, for example `Rscript R/fred.R`.
 
@@ -81,9 +95,11 @@ The page is plain HTML, CSS and JavaScript. It uses [D3](https://d3js.org/) and 
 - **Only the baseline is checked against real results.** The policy scenarios are not.
 - **The ADU scenario may be too high.** It does not count the owner's current mortgage payment when testing what they can afford.
 - **The baseline depends heavily on population growth.** A small change in the growth rate moves the result a lot.
-- **The fee scenario may be too high.** It tests apartment projects but applies the effect to all new homes.
+- **The fee scenario counts rental homes only.** It leaves out any homes for sale that a fee cut would add.
 - **Small places and tracts have wide survey error.**
 
-See [MODEL_AND_ASSUMPTIONS.md](MODEL_AND_ASSUMPTIONS.md) for the full list.
+See [MODEL_AND_ASSUMPTIONS.md](docs/MODEL_AND_ASSUMPTIONS.md) for the full list.
 
 ## License
+
+The code is under the [Apache License 2.0](LICENSE). Each data source keeps its own terms, listed in [DATA_PROVENANCE.md](docs/DATA_PROVENANCE.md).

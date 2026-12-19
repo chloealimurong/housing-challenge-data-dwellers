@@ -20,10 +20,11 @@ updates:
   #     interval: "weekly"
 
   # --- JavaScript / TypeScript ------------------------------------------------
-  # - package-ecosystem: "npm"
-  #   directory: "/"
-  #   schedule:
-  #     interval: "weekly"
+  # When this suggests an update, change the version in index.html or main.js too. The tests check they match.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
 
   # --- Go ---------------------------------------------------------------------
   # - package-ecosystem: "gomod"

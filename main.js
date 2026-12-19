@@ -1,5 +1,5 @@
 // Data Dwellers Scenario Tool
-// Where the numbers come from (details in MODEL_AND_ASSUMPTIONS.md):
+// Where the numbers come from (details in docs/MODEL_AND_ASSUMPTIONS.md):
 //   live    ACS 5-year 2019-2023 and 2014-2018 (Census API), transit stops (BTS National Transit Map),
 //           Philadelphia parcels (OpenDataPhilly)
 //   files   data/bps_hard_cost.json (Census building permits), data/fred.json (FRED)
@@ -35,6 +35,8 @@ const VARS = {
   ownAtt: "B25032_004E",    // owner-occupied, 1-unit attached
   sfDet: "B25024_002E",     // all 1-unit detached homes
   sfAtt: "B25024_003E",     // all 1-unit attached homes
+  occupied: "B25032_001E",  // occupied homes
+  renters: "B25032_013E",   // occupied homes that are rented
 };
 const INCOME = Array.from({ length: 11 }, (_, i) => `B25118_${String(i + 3).padStart(3, "0")}E`);
 const INC_LO = [0, 5, 10, 15, 20, 25, 35, 50, 75, 100, 150].map((x) => x * 1000);
@@ -517,13 +519,20 @@ function costs(d) {
 
 // Development fee reduction (developer_fee_decision_maker_v2): a project is built when
 // NOI / development cost clears the required yield on cost (cap rate + spread).
-// Extra construction = share of rents that clear after the cut / share that clear today - 1.
-function feeUplift(d, cap = num("capRate")) {
+// Homes added for each new home = share of homes that are rented
+//                                x (share of rents that clear after the cut - share that clear today).
+// This uses the difference, not the ratio: where almost no rents clear today, a ratio turns a small change into a huge one.
+const renterShare = (d) => (d.occupied > 0 && d.renters >= 0 ? Math.min((d.renters / d.occupied) * (nudge.renters ?? 1), 1) : 0);
+function feeEffect(d, cap = num("capRate")) {
   const { before, after } = costs(d), required = cap + num("spread");
   const noiPerRent = 12 * num("occupancy") * (1 - num("opex"));            // $ NOI per $1 monthly rent
-  const clears = (total) => shareAbove(d.rent, RENT_LO, RENT_HI, required * total / noiPerRent);
-  const today = clears(before.total);
-  return today > 0 ? clears(after.total) / today - 1 : 0;
+  const rentNow = required * before.total / noiPerRent, rentThen = required * after.total / noiPerRent;
+  const clears = (rent) => shareAbove(d.rent, RENT_LO, RENT_HI, rent);
+  return { rentNow, rentThen, now: clears(rentNow), then: clears(rentThen), rented: renterShare(d) };
+}
+function feeUplift(d, cap) {
+  const f = feeEffect(d, cap);
+  return f.rented * Math.max(f.then - f.now, 0);
 }
 
 // ---------- transit stops (BTS National Transit Map) ----------
@@ -580,8 +589,8 @@ const EXPLAIN = {
   ],
   fees: [
     "Driver: a project is built when its rent-based NOI ÷ development cost clears the required yield (cap rate + spread). Cutting fees lowers soft costs, so more rents clear.",
-    "New construction grows by (share clearing with the cut ÷ share clearing without). The range moves the cap rate ±0.5 pt.",
-    "Can't tell you: whether savings reach renters, or lot supply. It tests apartments but applies to all new homes, so it may be too high.",
+    "Homes added = new homes expected × share of homes that are rented × the rise in the share of rents high enough to build. The range moves the cap rate ±0.5 pt.",
+    "Can't tell you: whether savings reach renters, or lot supply. It counts rental projects only, so it leaves out any homes for sale the cut would add.",
   ],
 };
 
@@ -610,7 +619,7 @@ function showDataNotes() {
 
   $("costNote").hidden = scenario !== "fees";
   if (scenario !== "fees") return;
-  const h = hardCost(data), { before, after } = costs(data), warn = h.source.startsWith("PLACEHOLDER");
+  const h = hardCost(data), { before, after } = costs(data), f = feeEffect(data), share1 = (x) => (x * 100).toFixed(1) + "%", warn = h.source.startsWith("PLACEHOLDER");
   const row = (label, k, tag, why) => `<tr><td>${label} ${tag}</td><td>$${fmt(before[k])}</td><td>$${fmt(after[k])}</td><td class="note">${why}</td></tr>`;
   const you = `<span class="tag user">You set</span>`;
   $("costNote").innerHTML = (h.permit ? `<div class="bps"><span class="tag ${warn ? "warn" : "bpsTag"}">${warn ? "Placeholder" : "BPS data"}</span>
@@ -621,7 +630,10 @@ function showDataNotes() {
     row("Hard costs (construction)", "hard", h.permit ? `<span class="tag ${warn ? "warn" : "bpsTag"}">${warn ? "Placeholder" : "BPS data"}</span>` : you,
       !h.permit ? "typed by you" : h.known ? `permit value \u00d7 ${h.price.toFixed(2)} FRED price change, ${h.year} to ${RENT_YEAR}` : `no FRED value for ${h.year}, so no price change`) +
     row("Soft costs (development fees)", "soft", you, `cut by ${Math.round(num("feeCut") * 100)}%`) +
-    `<tr><th>Total</th><th>$${fmt(before.total)}</th><th>$${fmt(after.total)}</th><th></th></tr></table>`;
+    `<tr><th>Total</th><th>$${fmt(before.total)}</th><th>$${fmt(after.total)}</th><th></th></tr>
+      <tr><td>Monthly rent needed to build</td><td>$${fmt(f.rentNow)}</td><td>$${fmt(f.rentThen)}</td><td class="note">covers the total cost and the return developers need</td></tr>
+      <tr><td>Rents that high today <span class="tag data">From ACS</span></td><td>${share1(f.now)}</td><td>${share1(f.then)}</td><td class="note">share of rented homes here</td></tr></table>
+    <p class="note">Homes added = new homes expected \u00d7 ${share1(f.rented)} of homes that are rented (ACS) \u00d7 the rise from ${share1(f.now)} to ${share1(f.then)}.</p>`;
 }
 
 // What moves the result most: change one number at a time by 25% either way
@@ -631,7 +643,8 @@ function showSensitivity() {
   if (!Number.isFinite(now)) return ($("sensitivity").innerHTML = "");
   const ids = ASSUMPTIONS.filter((a) => a.group === scenario && a.group !== "baseline" && a.id !== "bpsYear");
   const items = [{ id: "popGrowth", label: (typed("popGrowth") ?? population(data)?.growth) < 0 ? "Population decline per year" : "Population growth per year" }, { id: "built", label: "Homes built per year" },
-                 { id: "lost", label: "Homes lost per year" }, ...ids];
+                 { id: "lost", label: "Homes lost per year" },
+                 ...(scenario === "fees" ? [{ id: "renters", label: "Share of homes that are rented" }] : []), ...ids];
   const rows = items.map((a) => {
     const at = (m) => { nudge = { [a.id]: m }; const v = result(); nudge = {}; return v; };
     return { label: a.label, lo: at(0.75), hi: at(1.25) };
@@ -855,7 +868,7 @@ const LAYERS = {
 
 // County shapes for the selected state (US Census via us-atlas)
 async function stateFeatures() {
-  if (!topo) topo = await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json");
+  if (!topo) topo = await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json");
   return topojson.feature(topo, topo.objects.counties).features
     .filter((f) => f.id.startsWith($("state").value));
 }

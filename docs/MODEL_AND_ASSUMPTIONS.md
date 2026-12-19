@@ -44,7 +44,7 @@ These names and definitions come from the challenge brief.
 | Philadelphia lots | [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history), Office of Property Assessment | `opa_properties_public` | Live, city service |
 | Transit stops | [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore), US DOT | All stops in the state, with their type (bus, rail, subway and so on) | Live, map service |
 | Home values, mortgages, owner incomes | ACS 2019–2023 | B25076–B25078, B25081, B25118, B25032 | Live, Census API |
-| Rents | ACS 2019–2023 | B25056 | Live, Census API |
+| Rents, and the share of homes that are rented | ACS 2019–2023 | B25056, B25032 | Live, Census API |
 | Rural or urban county | 2020 Decennial Census | P2 | Live, Census API |
 | Map shapes | Census, through us-atlas (counties) and TIGERweb (tracts) | – | Live |
 
@@ -178,9 +178,13 @@ hard costs   = BPS permit value per home × FRED price change
 soft costs   = development fees ($50,000 today, $25,000 with the policy)
 land         = 15% of total cost, the same before and after
 rent needed  = (land + hard + soft) × required return ÷ (12 × occupancy × (1 − operating cost))
-homes added  = new homes each year × (share of rents high enough with the cut
-                                      ÷ share high enough without it − 1)
+homes added  = new homes each year × share of homes that are rented
+             × (share of rents high enough with the cut − share high enough without it)
 ```
+
+**Why a difference and not a ratio?** Where almost no rents are high enough today, dividing by that small share turns a small change into a huge one. On Pennsylvania data the ratio gave about 63,000 extra homes, twice the whole baseline. The difference gives about 1,300.
+
+We apply it only to the rented share of new homes, because the test is about rents.
 
 **Construction spending** = homes built × hard costs per home. The **spending index** sets today's building pace and cost to 100. It moves with population growth and with the policy.
 
@@ -188,14 +192,14 @@ homes added  = new homes each year × (share of rents high enough with the cut
 
 - **The policy scenarios are not validated.** Only the baseline is checked against real results (2014–2018 prediction against the 2019–2023 count).
 - **The ADU scenario may be too high.** The 45% income limit counts only the ADU loan. Lenders also count the owner's current mortgage and other debts. Expected rent from the ADU, which would help an owner qualify, is not counted either.
-- **The fee scenario may be too high.** It tests apartment costs and rents, then applies the effect to all new homes, including houses.
+- **The fee scenario counts rental homes only.** It leaves out any homes for sale that a fee cut would add. It also compares new projects with rents people already pay, and new apartments usually rent for more. Both could make it too low.
 - **The baseline depends heavily on population growth.** At zero growth, a place that had been growing gets no new homes at all. The ACS growth rate also reflects the 2020 Census, which reset the counts. Yearly Census estimates show Pennsylvania growing only [0.4% in total from 2020 to 2025](https://www.census.gov/quickfacts/PA), so try a lower rate.
 - **Loss rates are regional and from 2015–2017.** Every place in a region gets the same rate. They cannot show a local demolition program, a disaster or the age of local homes.
 - **Construction cost is a state average.** It misses differences between cities and rural areas in the same state.
 - **Permit value may be lower than the true cost to build.** It is an estimate made when the permit is issued.
 - **Bus stops get the same half-mile buffer as rail** if you include them, which is generous.
 - **The lot check is a first screen, not a permit decision.** It does not check overlays, historic status, setbacks or owner occupancy. Under today's rules, the city also requires the ADU to fit inside an existing building.
-- **The fee model can behave oddly in weak markets.** Where few rents are high enough today, a small cut produces a large percentage jump. Read a large fee result in a low-rent area as a warning, not a forecast.
+- **Averages can hide differences.** The tool runs the fee scenario once on the whole state. Running it on each Pennsylvania county and adding them up gives about 1,400 homes instead of 1,300.
 - **All major stops count the same,** however often trains run.
 - **City results borrow the county's transit coverage.**
 - **Small places and tracts have wide survey error.** The tool does not show those margins.
@@ -219,11 +223,27 @@ What always holds:
 
 Ranges on the cards: ADU and transit halve and double the share built or redeveloped. The fee reduction moves the cap rate by 0.5 points. The baseline has no range, so use the accuracy check to judge it.
 
-**To do before submitting:** the model changed, so the earlier Pennsylvania figures (35,165 homes) no longer apply. Run the tool again and paste the new table here.
+**Pennsylvania, homes added by each policy over five years.** The largest three policy assumptions for each:
 
-| Scenario and place | Number changed | 25% lower | 25% higher |
-| --- | --- | --- | --- |
-| | | | |
+| Scenario | Number changed | 25% lower | Starting value | 25% higher |
+| --- | --- | --- | --- | --- |
+| ADUs | ADU cost per sq ft, or ADU size | 4,267 | 1,957 | 929 |
+| ADUs | Able owners who build | 1,468 | 1,957 | 2,447 |
+| ADUs | Detached lots that fit an ADU | 1,492 | 1,957 | 2,423 |
+| Transit | Distance from a stop | 6,861 | 9,745 | 11,967 |
+| Transit | Extra homes per lot | 7,309 | 9,745 | 12,182 |
+| Transit | Lots redeveloped | 7,309 | 9,745 | 12,182 |
+| Fees | Homes occupied (higher stops at 100%) | 316 | 1,261 | 1,659 |
+| Fees | Hard costs per home | 1,888 | 1,261 | 637 |
+| Fees | Fee reduction | 825 | 1,261 | 1,698 |
+
+These come from the tool's own code and saved 2019–2023 ACS data, with building at its recent pace. The live tool also adjusts for population growth, so its numbers will differ a little. The baseline in this run is 30,627 net new homes: 105,634 built minus 75,008 lost.
+
+See [Policy Scenario Comparison](POLICY_SCENARIO_COMPARISON.md) for what could change the ranking.
+
+# How We Test It
+
+`bash scripts/test.sh` runs the tool's real code against answers worked out separately. It covers the population and loss formulas, each policy scenario, the cost table, the saved data files and the links in these documents. GitHub runs it on every push. It does not call the live data services.
 
 # Intended Users and Appropriate Use Cases
 

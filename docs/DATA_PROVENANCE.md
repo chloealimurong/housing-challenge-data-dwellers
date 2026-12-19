@@ -1,30 +1,69 @@
 # Data Provenance
 
-Document every dataset your tool uses. The code license does **not** relicense data—each dataset carries its own terms, and you are responsible for them. Do not commit raw or large data to the repository; describe how to obtain it here and keep only small samples in `data/sample/`.
+The tool uses public data only. Most of it loads live when someone picks a place. Two small files are saved in `data/`. The code license does not cover the data: each source keeps its own terms.
 
 # Dataset Inventory
 
-Complete one row per dataset.
+"Live" means the browser requests the data each time the tool is used, so there is no saved copy and no single access date.
 
 | Dataset | Source | Version / vintage | Access date | License / terms | Category |
-| ------- | ------ | ----------------- | ----------- | --------------- | -------- |
-| [name]  | [org + URL] | [year/release] | [YYYY-MM-DD] | [e.g., public domain, CC BY 4.0] | [public / state-provided / third-party / team-created] |
+| --- | --- | --- | --- | --- | --- |
+| American Community Survey (ACS) 5-year | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2019–2023 | Live | US government work, public domain. [API terms](https://www.census.gov/data/developers/about/terms-of-service.html) | Public |
+| ACS 5-year, earlier period | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2014–2018 | Live | Same as above | Public |
+| Rural and urban population (P2) | Census Bureau, [2020 Census DHC](https://api.census.gov/data/2020/dec/dhc.html) | 2020 | Live | Same as above | Public |
+| Census tract shapes | Census Bureau, [TIGERweb](https://tigerweb.geo.census.gov/) | Current service | Live | US government work, public domain | Public |
+| County shapes | [us-atlas](https://github.com/topojson/us-atlas), made from Census shapes | 3.0.1 | Live | [ISC](https://github.com/topojson/us-atlas/blob/master/LICENSE) | Third-party |
+| Transit stops | US DOT, [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore) | Current service | Live | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). We filter, group and count the stops. | Public |
+| Philadelphia properties (`opa_properties_public`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history) | Updated daily | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
+| Permit value per home, `data/bps_hard_cost.json` | Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | 2021–2025, combined | December 2026 | US government work, public domain | Team-created from public data |
+| Construction prices, `data/fred.json` | Bureau of Labor Statistics through [FRED, WPUIP231120](https://fred.stlouisfed.org/series/WPUIP231120) | Yearly averages, 2017–2025 | December 2026 | BLS data is public domain. [FRED terms](https://fred.stlouisfed.org/legal/) | Team-created from public data |
+| Homes lost, by region | HUD, [Components of Inventory Change](https://www.huduser.gov/PORTAL/datasets/cinch/cinch15/National-Report.pdf), from the American Housing Survey | 2015–2017 | December 2026 | US government work, public domain | Public |
+| Pennsylvania test numbers, `tests/pennsylvania.json` | Census Bureau, ACS 5-year | 2019–2023 | December 2026 | US government work, public domain | Public |
 
-Categories:
-
-- **Public** — nationally available public datasets (e.g., Census/ACS, BLS).
-- **State-provided** — datasets supplied by participating states for the challenge.
-- **Third-party** — commercial, nonprofit, academic, or online sources.
-- **Team-created** — datasets you built or materially modified.
+No dataset was supplied by a state for the challenge.
 
 # Cleaning and Preparation
 
-[For each dataset, describe the cleaning, joining, filtering, or transformation steps you applied, and any assumptions those steps embed.]
+**ACS**
+
+| Table | What we use it for |
+| --- | --- |
+| B25001, B25034 | Homes today, and homes built in 2020 or later |
+| B01003 | Population in both periods |
+| B25024 | Single-family homes, detached and attached |
+| B25032 | Owner-occupied single-family homes, and the share of homes that are rented |
+| B25076–B25078, B25081, B25118 | Home values, mortgages and owner incomes, for the ADU scenario |
+| B25056 | Rents, for the fee scenario |
+
+- The Census marks missing values with negative codes. We treat them as missing.
+- "Built 2020 or later" covers 1.6 years of building on average, because the ACS combines five survey years. We divide by 1.6.
+- Homes are assumed to be spread evenly inside each rent and income bracket.
+
+**Building Permits Survey.** We add up permit value and homes permitted for 2021 to 2025, for buildings with 5 or more homes, and divide one by the other. `R/bps_hard_cost.R` makes the file. The tool uses the state and US values only. Some county values in the file are house costs, because those counties had no apartment permits.
+
+**FRED.** `R/fred.R` averages the monthly index for each full year. We use it to put permit values in 2023 dollars, the same as ACS rents.
+
+**American Housing Survey.** We typed in the regional totals from the report's tables. Net homes lost = homes gone for good minus older homes that came back. We divide by 2 to get a yearly rate.
+
+**Transit stops.** The service lists each platform and each side of the street separately. We count stops within about 200 meters as one place. Rail, subway, light rail and trolley stops count as major.
+
+**Philadelphia lots.** We keep single-family properties that have a lot size on record. If the building type or size is missing, the lot is judged by the rules in [Model & Assumptions](MODEL_AND_ASSUMPTIONS.md).
 
 # Known Limitations
 
-[Coverage gaps, staleness, geographic mismatches, or quality issues a user should know about.]
+- **Small places have wide survey error.** The tool does not show ACS margins of error.
+- **Loss rates are regional and from 2015–2017.** They cannot show local differences.
+- **Permit values are state averages,** and may be lower than the true cost to build.
+- **The ACS growth rate reflects the 2020 Census,** which reset the population counts between our two periods.
+- **Transit stops do not show how often service runs.** Some agencies may be missing from the national map.
+- **Connecticut** changed its county boundaries, so its counties can't be compared over time.
+- **Live sources can change or go offline.** Results can shift slightly when a source is updated.
 
 # Restricted, Sensitive, or Personal Data
 
-[State whether any dataset involves individuals, households, addresses, facilities, or restricted records. If you used de-identified or aggregated data, describe the method and any re-identification or small-cell risk. Do not use sensitive, confidential, or restricted-use data unless the [Challenge Handbook](https://housingchallenge.turnout.rocks/handbook.html) and the [Official Rules](https://housingchallenge.turnout.rocks/rules.html) expressly permit it and you can document that permission.]
+The tool uses no restricted or confidential data.
+
+- **Census data** is published as totals for an area, not as records about people.
+- **Philadelphia property records** are public and include street addresses. The tool requests the address, lot, building and zoning. It never requests owner names, and it does not save the records.
+- **Files a user uploads** are read in the browser and are not sent anywhere.
+- **The Census API key** stays in the user's browser and is sent only to the Census API.
