@@ -128,3 +128,61 @@ test("ready-made choices change the right numbers", () => {
   assert.equal(t.run("costs(place).after.soft"), 0);
   assert.equal(t.run("costs(place).before.soft"), 50000);
 });
+
+// Three made-up counties: the same homes at different sizes
+const counties = (t) => t.run(`for (const [f, name, k] of [["42001", "Small", 0.01], ["42003", "Large", 0.2], ["42005", "Middle", 0.05]]) {
+  countyData[f] = { ...place, fips: f, geoid: f, key: f, name };
+  for (const v of ["units", "built2020", "ownDet", "ownAtt", "sfDet", "sfAtt", "occupied", "renters"]) countyData[f][v] *= k;
+}
+countyData["42005"].ownDet *= 10;                              // so it leads per 1,000 homes
+countyData["09001"] = { ...place, fips: "09001", geoid: "09001", key: "09001", name: "Another state" };`);
+
+test("county rankings: largest first, this state only", () => {
+  const t = loadTool(); counties(t);
+  const names = (by) => Array.from(t.run(`rankCounties("adu", "${by}")`), (x) => `${x.rank} ${x.d.name}`);
+  assert.deepEqual(names("homes"), ["1 Middle", "2 Large", "3 Small"]);
+  assert.equal(names("rate")[0], "1 Middle");
+  assert.equal(names("rate").length, 3);
+  const [first] = t.run(`rankCounties("adu", "homes")`);
+  near(first.homes, t.run(`aduHomes(countyData["42005"])`), 1e-6);
+});
+
+test("county rankings: ties share a rank, missing data is left out", () => {
+  const t = loadTool(); counties(t);
+  assert.equal(t.run(`rankCounties("tod", "homes").length`), 0);          // transit stops not loaded
+  t.run(`for (const f of ["42001", "42003", "42005"]) { stopsByCounty[f] = { major: 0, all: 0 }; countyArea[f] = 100; }`);
+  assert.deepEqual(Array.from(t.run(`rankCounties("tod", "homes")`), (x) => x.rank), [1, 1, 1]);
+});
+
+test("downloads: every row is complete and matches the page", () => {
+  const t = loadTool(); counties(t); t.run("data = place");
+  const years = t.run("yearRows()");
+  assert.equal(years.length, 20);                              // 4 scenarios x 5 years
+  assert.equal(years[4].homes_at_end, Math.round(t.run("simulate(place)[4].stock")));
+  assert.equal(years[10].added_by_policy, "");                 // transit not loaded: blank, not NaN
+  const list = t.run("countyRows()");
+  assert.deepEqual(Array.from(list, (r) => r.fips), ["42001", "42003", "42005"]);
+  assert.equal(list[1].adu_added, Math.round(t.run(`aduHomes(countyData["42003"])`)));
+});
+
+test("downloads: the assumptions file shows what was changed, and by whom", () => {
+  const t = loadTool(); t.run("data = place");
+  const find = (name) => t.run("assumptionRows()").find((a) => a.assumption === name);
+  assert.deepEqual([find("ADU size").value, find("ADU size").set_by], [600, "default"]);
+  assert.equal(find("Hard costs per home").value, 139252);
+  t.set("uptake", 4); t.run(`activePolicies.add("aduPlans")`);
+  const uptake = find("Able owners who build, 5 yrs");
+  assert.equal(uptake.value, 6);                               // 4% typed x 1.5 from the ready-made choice
+  assert.equal(uptake.set_by, "you; Pre-approved ADU plans");
+});
+
+test("Connecticut: planning regions with no older population use the state's growth", () => {
+  const t = loadTool();
+  t.run(`$("state").value = "09"; popThen = { "09": 3500000 }; stateRow = { pop: 3600000, built2020: 16000 };
+         region = { ...place, fips: "09120", geoid: "09120", key: "09120", pop: 325000, built2020: 1600 }; countyData = { "09120": region }`);
+  const p = t.run("population(region)");
+  assert.equal(p.level.where, "this state");
+  assert.equal(p.level.now, 3600000);
+  near(p.growth, (3600000 / 3500000) ** 0.2 - 1, 1e-12);
+  near(t.run("simulate(region)[0].built"), 1000, 20);            // stays close to its own building pace
+});

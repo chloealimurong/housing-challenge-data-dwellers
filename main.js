@@ -388,7 +388,7 @@ function population(d) {
   const levels = [[d, popThen[d.key], "here"], [countyData[d.fips], popThen[d.fips], "this county"],
                   [stateRow, popThen[d.fips.slice(0, 2)], "this state"], [usRow, popThen.US, "the US"]]
     .filter(([r, then]) => r && r.pop > 0 && then > 0)
-    .map(([r, then, where]) => ({ where, then, growth: (r.pop / then) ** (1 / 5) - 1, perPerson: pace(r) / ((r.pop - then) / 5) }));
+    .map(([r, then, where]) => ({ where, then, now: r.pop, growth: (r.pop / then) ** (1 / 5) - 1, perPerson: pace(r) / ((r.pop - then) / 5) }));
   if (!levels.length) return null;                                  // not loaded yet
   const growth = levels[0].growth;                                  // a tract uses its county's growth
   const addedPerYr = (d.pop - d.pop / (1 + growth) ** 5) / 5;
@@ -418,6 +418,7 @@ function simulate(d, scn = "baseline", o = {}) {
   });
 }
 const netOf = (rows) => rows[HORIZON - 1].stock - rows[0].start;                             // 5-year total
+const policyHomes = (rows) => rows.reduce((t, r) => t + r.policy, 0);                        // added by the policy in 5 years
 const perYr = (rows) => (rows[HORIZON - 1].stock / rows[0].start) ** (1 / HORIZON) - 1;      // average change per year
 
 // ADU: owners whose home equity and income cover the build (ADU_decision_maker_v2)
@@ -604,9 +605,9 @@ function showDataNotes() {
   if (typed("hardUnit") === null) $("hardUnit").placeholder = fmt(hardCost(data).cost);
   $("popNote").innerHTML = `<span class="tag data">From ACS</span> <b>${fmt(data.built2020)}</b> homes built 2020 or later
     \u00f7 ${ACS_NEW_YEARS} years = <b>${fmt(pace(data))}</b> a year.` + (!p ? "" : `<br>
-    Population went from ${fmt(p.level.then)} (2014\u20132018) to ${fmt(p.level.where === "here" ? data.pop : countyData[data.fips]?.pop ?? stateRow.pop)} (2019\u20132023)${p.level.where === "here" ? "" : ` in ${p.level.where}`}:
+    Population went from ${fmt(p.level.then)} (2014\u20132018) to ${fmt(p.level.now)} (2019\u20132023)${p.level.where === "here" ? "" : ` in ${p.level.where}`}:
     <b>${(p.growth * 100).toFixed(2)}%</b> a year.<br>` + (p.own
-      ? `That is <b>${fmt(p.ratio.perPerson * 1000)} new homes for every 1,000 people added</b>. New homes = this ratio \u00d7 the people expected each year.`
+      ? `That is <b>${fmt(p.ratio.perPerson * 1000)} new homes for every 1,000 people added</b>${p.level.where === "here" ? "" : ` in ${p.level.where}`}. New homes = this ratio \u00d7 the people expected each year.`
       : `${p.growth > 0 ? "Population is barely growing here" : "Population is not growing here"}, so there is no useful homes-per-person ratio.
          We keep the recent building pace${growth === null ? ". If you type a growth rate, we adjust that pace" : " and adjust it for your growth rate"} with the ratio for ${p.ratio.where} (${fmt(p.ratio.perPerson * 1000)} homes per 1,000 people).`)
     + (growth === null ? "" : `<br><span class="tag user">You set</span> Growth of ${growth}% a year instead.`));
@@ -678,19 +679,23 @@ function showYears(rows) {
     (fees ? " Spending = homes built \u00d7 hard costs per home. Index: 100 is today's building pace and cost, so it moves with population growth and the policy." : "");
 }
 
-function render() {
-  if (!data) return;
-  showDataNotes();
-  showSensitivity();
+// All four scenarios for the place on screen, with the range for each policy
+function allResults() {
   const run = (s, o) => simulate(data, s, o);
   const range = (s, a, b) => [run(s, a), run(s, b)].sort((x, y) => netOf(x) - netOf(y));
-  const results = {
+  return {
     baseline: { mid: run("baseline") },
     adu: { mid: run("adu"), range: range("adu", { uptake: num("uptake") / 2 }, { uptake: num("uptake") * 2 }) },
     tod: { mid: run("tod"), range: range("tod", { redev: num("todRedev") / 2 }, { redev: num("todRedev") * 2 }) },
     fees: { mid: run("fees"), range: range("fees", { cap: num("capRate") + 0.005 }, { cap: num("capRate") - 0.005 }) },
   };
-  const { mid, range: r } = results[scenario];
+}
+
+function render() {
+  if (!data) return;
+  showDataNotes();
+  showSensitivity();
+  const results = allResults(), { mid, range: r } = results[scenario];
   const ready = Number.isFinite(netOf(mid));        // transit stops may still be loading
   $("resultsFor").textContent = placeLabel();
   $("resultsScenario").textContent = SCENARIOS[scenario].name;
@@ -768,7 +773,7 @@ async function runBacktest() {
 
     // Skip counties whose boundaries changed between the two surveys (all of Connecticut, for one)
     const same = old.filter((r) => nowBy[r.county] && decBy[r.county]);
-    if (!same.length) throw new Error("This state's counties changed between the two surveys, so they can't be compared.");
+    if (!same.length) throw new Error("This state's counties changed between the two surveys, so this check can't run here. The other results still work.");
     backtestErr = {};
     const counties = same.map((r) => {
       const units = +r.B25001_001E, fips = r.county;
@@ -806,18 +811,25 @@ async function runBacktest() {
 }
 
 // ---------- tracts for the selected county (map drill-down) ----------
-const TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/10/query";
+const TIGERWEB = "https://tigerweb.geo.census.gov/arcgis/rest/services";
+const TIGER = `${TIGERWEB}/TIGERweb/Tracts_Blocks/MapServer/10/query`;
+// Connecticut replaced its 8 counties with 9 planning regions in 2022. The ACS uses the regions, but the usual
+// map files still have the old counties, so Connecticut's shapes come from the Census's ACS 2023 maps.
+const CT_TRACTS = `${TIGERWEB}/TIGERweb/tigerWMS_ACS2023/MapServer/8/query`;
+const CT_REGIONS = `${TIGERWEB}/Generalized_ACS2023/State_County/MapServer/11/query`;
 let tractData = {}, tractFeatures = [], stopsByTract = {}, tractArea = {}, tractStops = [];
 
-async function tractShapes(st, co) {
-  const p = new URLSearchParams({ where: `STATE='${st}' AND COUNTY='${co}'`, outFields: "GEOID", outSR: 4326, f: "geojson" });
-  const geo = await fetch(`${TIGER}?${p}`).then((r) => r.json());
+const tractShapes = (st, co) => censusShapes(st === "09" ? CT_TRACTS : TIGER, `STATE='${st}' AND COUNTY='${co}'`);
+async function censusShapes(service, where) {
+  const p = new URLSearchParams({ where, outFields: "GEOID,NAME", outSR: 4326, f: "geojson" });
+  const geo = await fetch(`${service}?${p}`).then((r) => r.json());
+  if (!geo.features?.length) throw new Error("the Census map service sent no shapes.");
   return geo.features.map((f) => {
     // ArcGIS draws rings the opposite way to d3; flip them if the shape comes out "inside out"
     if (d3.geoArea(f) > 2 * Math.PI) f.geometry.coordinates = f.geometry.type === "Polygon"
       ? f.geometry.coordinates.map((r) => r.reverse())
       : f.geometry.coordinates.map((poly) => poly.map((r) => r.reverse()));
-    f.id = f.properties.GEOID;
+    f.id = f.properties.GEOID; f.properties.name = f.properties.NAME;
     return f;
   });
 }
@@ -855,19 +867,22 @@ const PAL = ["#ffffd9", "#edf8b1", "#c7e9b4", "#7fcdbb", "#41b6c4",
              "#1d91c0", "#225ea8", "#253494", "#081d58"];
 let countyData = {}, backtestErr = {}, topo = null;
 
+const mapLegends = {};   // what each map's legend says, for the saved image
 const LAYERS = {
   baseline: { title: "Baseline change per year", value: (d) => perYr(simulate(d)), fmt: pct },
   pop: { title: "Population change per year, ACS", value: (d) => (d.geoid.length === 11 ? undefined : population(d)?.growth), fmt: pct },
   adu: { title: "Homes added by ADUs over 5 years (% of homes)", value: (d) => aduHomes(d) / d.units, fmt: pct },
   tod: { title: "Homes added near transit over 5 years (% of homes)", value: (d) => todHomes(d) / d.units, fmt: pct },
-  fees: { title: "Homes added by the fee reduction over 5 years (% of homes)", value: (d) => (netOf(simulate(d, "fees")) - netOf(simulate(d))) / d.units, fmt: pct },
+  fees: { title: "Homes added by the fee reduction over 5 years (% of homes)", value: (d) => policyHomes(simulate(d, "fees")) / d.units, fmt: pct },
   stops: { title: "Transit stop places", value: (d) => stopsIn(d.geoid)?.[stopSet()], fmt: (x) => fmt(x) },
   error: { title: "Baseline error per year (predicted − actual)", value: (d) => (d.geoid.length === 11 ? undefined : backtestErr[d.fips]),
            fmt: (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(2) + " pts", abs: true },
 };
 
 // County shapes for the selected state (US Census via us-atlas)
+let ctRegions = null;   // Connecticut's shapes, loaded once
 async function stateFeatures() {
+  if ($("state").value === "09") return (ctRegions ||= censusShapes(CT_REGIONS, "STATE='09'").catch((e) => { ctRegions = null; throw e; }));
   if (!topo) topo = await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json");
   return topojson.feature(topo, topo.objects.counties).features
     .filter((f) => f.id.startsWith($("state").value));
@@ -877,8 +892,11 @@ async function stateFeatures() {
 const MAPS = { baseline: ["baseline", "pop"], adu: ["adu"], tod: ["tod", "stops"], fees: ["fees"] };
 
 async function drawMap() {
+  showRankings();
   if (!Object.keys(countyData).length) return;
-  const st = $("state").value, counties = await stateFeatures();
+  const st = $("state").value;
+  const counties = await stateFeatures().catch(() => ($("status").textContent = "Couldn't load the map shapes. Try again in a minute.", null));
+  if (!counties || $("state").value !== st) return;       // failed, or the user moved on
   const tracts = tractFeatures.length > 0;                 // a county is selected
   const view = tracts ? { features: tractFeatures, lookup: tractData, tracts } : { features: counties, lookup: countyData, tracts };
   $("mapTitle").textContent = tracts
@@ -906,7 +924,10 @@ function drawLayer(panel, layerKey, { features, lookup, tracts }) {
   const val = (f) => lookup[f.id] && layer.value(lookup[f.id]);
   const shade = (x) => (layer.abs ? Math.abs(x) : x);
   const values = features.map(val).filter(Number.isFinite);
-  const color = d3.scaleQuantile().domain(values.map(shade)).range(PAL);
+  // Where many areas are exactly 0 (no rail stops, for one), 0 gets the lightest color and the rest share the others
+  const shades = values.map(shade), above = shades.filter((x) => x > 0), zeros = !layer.abs && above.length < shades.length && Math.min(...shades) === 0;
+  const scale = d3.scaleQuantile().domain(zeros ? above : shades).range(zeros ? PAL.slice(1) : PAL);
+  const color = (x) => (zeros && x === 0 ? PAL[0] : scale(x));
   panel.select("h4").text(layer.title);
 
   const svg = panel.select("svg").attr("viewBox", "0 0 800 500").attr("role", "img").attr("aria-label", layer.title);
@@ -936,12 +957,17 @@ function drawLayer(panel, layerKey, { features, lookup, tracts }) {
     .attr("d", (pts) => pts.map((p) => "M" + project(p).map((v) => v.toFixed(1)).join(" ") + "h0").join(""));
 
   // Legend: one swatch per color with the range it covers
-  const breaks = [d3.min(values.map(shade)), ...color.quantiles(), d3.max(values.map(shade))];
   const lf = layer.abs ? (x) => (x * 100).toFixed(2) + " pts" : layer.fmt;
+  const breaks = zeros ? [0, ...(above.length ? [d3.min(above), ...scale.quantiles()] : [])] : [d3.min(shades), ...scale.quantiles()];
+  const key = breaks.map((b, i) => [PAL[i], lf(b)]);
+  mapLegends[layerKey] = !values.length ? null : { note: layer.abs ? "Color shows the size of the error." : tracts ? "Tract estimates have wide margins of error." : "",
+    dots: dots.length > 0, items: key };
+  panel.selectAll("button.savemap").data([null]).join("button").attr("class", "savemap link").attr("type", "button")
+    .attr("hidden", values.length ? null : true).text("Save this map as an image").on("click", () => saveMap(panel.node(), layerKey));
   panel.select(".legend").html(!values.length ? (/^(tod|stops)$/.test(layerKey) && !stopPts.length ? "Loading transit stops…" : "No data for this map yet.")
     : (layer.abs ? "Color shows the size of the error.<br>" : "") + (tracts ? "<i>Tract estimates have wide margins of error.</i><br>" : "") +
       (dots.length ? `<span class="key-item"><span class="dot"></span> transit stop</span> ` : "") +
-      PAL.map((c, i) => `<span class="key-item"><span class="swatch" style="background:${c}"></span>${lf(breaks[i])}</span>`).join(" "));
+      key.map(([c, label]) => `<span class="key-item"><span class="swatch" style="background:${c}"></span>${label}</span>`).join(" "));
 }
 
 // Zoom: scroll or pinch to zoom, drag to pan, button to reset. Maps shown together move together.
@@ -1148,8 +1174,9 @@ function showUpload() {
     t.slice(0, 200).map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.lot)}</td><td><b>${answer(p.ok)}</b></td><td>${esc(p.why)}</td></tr>`).join("") +
     (t.length > 200 ? `<tr><td colspan="4">Showing the first 200. Download the results to see all ${fmt(t.length)}.</td></tr>` : "");
 }
-function saveCsv(name, text) {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/csv" })), download: name });
+function saveCsv(name, text) { save(name, new Blob(["\ufeff" + text], { type: "text/csv" })); }   // the mark at the start keeps accents right in Excel
+function save(name, blob) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -1160,6 +1187,148 @@ $("lotFile").addEventListener("change", (e) => { if (e.target.files[0]) readUplo
 $("uploadGet").addEventListener("click", () => saveCsv("adu_results.csv", d3.csvFormat(testUploads().map((p) => ({ ...p.raw, adu_result: answer(p.ok), adu_reason: p.why })))));
 $("uploadSample").addEventListener("click", () => saveCsv("lot_template.csv",
   "address,lot_sqft,footprint_sqft,stories,zoning,building_type\nExample lot A,2400,900,2,RSA5,SEMI/DET\nExample lot B,1100,700,2,RSA5,ROW\n"));
+
+// ---------- county rankings ----------
+let allCounties = false;   // false: show the first 10
+// Every county in the selected state for one scenario, largest first. by: "homes" or "rate" (per 1,000 homes today)
+function rankCounties(scn, by) {
+  const st = $("state").value;
+  const rows = Object.values(countyData).filter((d) => d.fips.startsWith(st)).map((d) => {
+    const sim = simulate(d, scn), net = netOf(sim), homes = scn === "baseline" ? net : policyHomes(sim);
+    return { d, net, homes, rate: homes / d.units * 1000, change: perYr(sim) };
+  }).filter((x) => Number.isFinite(x.homes) && Number.isFinite(x.rate)).sort((a, b) => b[by] - a[by]);
+  // Counties with the same value share a rank
+  rows.forEach((x, i) => (x.rank = i && x[by] === rows[i - 1][by] ? rows[i - 1].rank : i + 1));
+  return rows;
+}
+function showRankings() {
+  const st = $("state").value, total = Object.values(countyData).filter((d) => d.fips.startsWith(st)).length;
+  const base = scenario === "baseline", by = $("rankBy").value, rows = total ? rankCounties(scenario, by) : [];
+  $("rankTable").innerHTML = ""; $("rankMore").hidden = rows.length <= 10;
+  if (!rows.length) return ($("rankNote").textContent = !total ? "" : scenario === "tod" && !stopPts.length ? "Loading transit stops\u2026" : "No county data for this scenario.");
+  const here = st + $("county").value;
+  const shown = rows.filter((x, i) => allCounties || i < 10 || x.d.fips === here);   // always keep the selected county
+  const missing = total - rows.length, none = base ? 0 : rows.filter((x) => x.homes === 0).length;
+  $("rankNote").textContent = `${SCENARIOS[scenario].name}, 5-year totals for ${rows.length} counties in ${$("state").selectedOptions[0]?.textContent || "this state"}.` +
+    (base ? "" : " Each county is worked out on its own, so the counties may not add up exactly to the state result.") +
+    (none ? ` ${none} ${none === 1 ? "county has" : "counties have"} no homes added.` : "") + (missing ? ` ${missing} left out because data is missing.` : "");
+  $("rankTable").innerHTML = `<tr><th>Rank</th><th>County</th><th>Homes today</th>${base ? "" : "<th>Added by policy</th>"}<th>Net new homes</th>
+      <th>${base ? "Net new" : "Added"} per 1,000 homes</th><th>Change per year</th></tr>` +
+    shown.map((x) => `<tr class="${x.d.fips === here ? "on" : ""}"><td>${x.rank}</td><td><button type="button" class="link" data-county="${x.d.fips.slice(2)}">${x.d.name}</button></td>
+      <td>${fmt(x.d.units)}</td>${base ? "" : `<td><b>${fmt(x.homes)}</b></td>`}<td>${base ? `<b>${fmt(x.net)}</b>` : fmt(x.net)}</td><td>${x.rate.toFixed(1)}</td><td>${pct(x.change)}</td></tr>`).join("");
+  $("rankMore").textContent = allCounties ? "Show the top 10" : `Show all ${rows.length} counties`;
+}
+$("rankBy").addEventListener("change", showRankings);
+$("rankMore").addEventListener("click", () => { allCounties = !allCounties; showRankings(); });
+$("rankTable").addEventListener("click", (e) => { if (e.target.dataset.county) { $("county").value = e.target.dataset.county; loadPlaces(); } });
+
+// ---------- downloads: CSV, map image, PDF report ----------
+const SOURCES = "Sources: US Census Bureau (ACS, Building Permits Survey, 2020 Census), HUD American Housing Survey, FRED, US DOT National Transit Map.";
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const fileName = (what, ext, place = placeLabel().replace(/ \(whole \w+\)/, "")) => `data-dwellers-${slug(place)}-${what}.${ext}`;
+const round = (x, places = 0) => (Number.isFinite(x) ? +x.toFixed(places) : "");   // blank when there is no number
+// True once the numbers on screen are for the place in the menus
+const loaded = () => !!data && data.key === $("state").value + $("county").value + $("place").value;
+
+function yearRows() {
+  return Object.keys(SCENARIOS).flatMap((s) => simulate(data, s).map((r) => ({
+    place: placeLabel(), scenario: SCENARIOS[s].name, year: r.year, population: round(r.people), homes_at_start: round(r.start), built: round(r.built),
+    added_by_policy: round(r.policy), lost: round(r.lost), net_new: round(r.net), change_percent: round(r.change * 100, 3), homes_at_end: round(r.stock) })));
+}
+function countyRows() {
+  const st = $("state").value;
+  return Object.values(countyData).filter((d) => d.fips.startsWith(st)).sort((a, b) => a.fips.localeCompare(b.fips)).map((d) => {
+    const row = { county: d.name, fips: d.fips, homes_today: round(d.units), population: round(d.pop),
+      population_growth_percent_per_year: round((population(d)?.growth ?? NaN) * 100, 3), baseline_net_new: round(netOf(simulate(d))) };
+    for (const s of ["adu", "tod", "fees"]) {
+      const added = policyHomes(simulate(d, s));
+      row[`${s}_added`] = round(added); row[`${s}_added_per_1000_homes`] = round(added / d.units * 1000, 2);
+    }
+    return row;
+  });
+}
+// Every assumption as it is being used now, including ready-made choices
+function assumptionRows() {
+  const own = $("lossMethod").value === "own", group = { baseline: "All scenarios" };
+  return ASSUMPTIONS.filter((a) => !a.only || a.only === $("lossMethod").value).map((a) => {
+    const filled = a.def === "" && typed(a.id) === null;                     // a box left for the data to fill
+    const v = filled ? (a.id === "hardUnit" ? applyPolicies("hardUnit", hardCost(data).cost) : population(data)?.growth) : num(a.id);
+    const choices = Object.values(POLICIES).flat().filter((p) => activePolicies.has(p.id) && p.effect[a.id]).map((p) => p.label);
+    return { scenario: group[a.group] || SCENARIOS[a.group].name, assumption: a.label, value: round(a.pct ? v * 100 : v, 2), unit: a.unit,
+      default: a.def === "" ? "from data" : a.def, set_by: [...(isChanged(a) ? ["you"] : []), ...choices].join("; ") || (filled ? "data" : "default") };
+  }).concat({ scenario: "All scenarios", assumption: "Homes lost per year", value: round(lossRate(data) * 100, 3), unit: "%", default: "American Housing Survey rate", set_by: own ? "you" : "data" });
+}
+
+// The map as it looks on screen, with its title, legend and sources
+async function saveMap(panel, layerKey) {
+  const W = 800, M = 24, legend = mapLegends[layerKey];
+  const svg = panel.querySelector("svg").cloneNode(true);
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", W * 2); svg.setAttribute("height", 1000);
+  svg.querySelectorAll("path").forEach((p) => p.setAttribute("vector-effect", "non-scaling-stroke"));   // the page's CSS doesn't reach a saved image
+  svg.querySelectorAll("path.area").forEach((p) => p.setAttribute("stroke-width", 1));
+  svg.querySelectorAll("path.stops").forEach((p) => { p.setAttribute("fill", "none"); p.setAttribute("stroke", "#d1495b"); p.setAttribute("stroke-width", 6); p.setAttribute("stroke-linecap", "round"); });
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  await img.decode();
+  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), total = W + M * 2;
+  canvas.width = total * 2; canvas.height = 705 * 2;
+  c.scale(2, 2); c.fillStyle = "#fff"; c.fillRect(0, 0, total, 705);
+  const write = (t, x, y, size, color = "#081d58") => { c.font = `${size}px Mallanna, sans-serif`; c.fillStyle = color; c.fillText(t, x, y, total - M - x); };
+  const state = $("state").selectedOptions[0]?.textContent || "", tracts = tractFeatures.length > 0 && layerKey !== "error";
+  write(LAYERS[layerKey].title, M, 40, 25);
+  write(tracts ? `Census tracts in ${countyData[$("state").value + $("county").value]?.name}, ${state}` : `Counties in ${state}`, M, 64, 17, "#555");
+  c.drawImage(img, M, 78, W, 500);
+  const step = W / 9;
+  legend.items.forEach(([color, label], i) => {
+    c.fillStyle = color; c.fillRect(M + i * step, 594, step - 4, 16); c.strokeStyle = "#ccc"; c.strokeRect(M + i * step, 594, step - 4, 16);
+    write(label, M + i * step, 630, 15, "#333");
+  });
+  if (legend.dots) { c.fillStyle = "#d1495b"; c.beginPath(); c.arc(M + 5, 649, 4, 0, 7); c.fill(); }
+  write([legend.dots ? "Transit stop." : "", "Each color starts at the number below it. Gray means no data.", legend.note].filter(Boolean).join(" "), M + (legend.dots ? 14 : 0), 654, 15, "#555");
+  write("Data Dwellers Scenario Tool. " + SOURCES, M, 684, 13, "#555");
+  canvas.toBlob((blob) => save(fileName(`${slug(layerKey === "pop" ? "population" : layerKey)}-map`, "png", tracts ? `${countyData[$("state").value + $("county").value]?.name} ${state}` : state), blob), "image/png");
+}
+
+// A short report for the browser's print window, where the user picks "Save as PDF"
+function buildReport() {
+  const all = allResults(), ok = (x) => Number.isFinite(netOf(x.mid)), base = netOf(all.baseline.mid), signed = (x) => (x >= 0 ? "+" : "\u2212") + fmt(Math.abs(x));
+  const state = $("state").selectedOptions[0]?.textContent || "", ranks = rankCounties(scenario, $("rankBy").value).slice(0, 10);
+  const maps = [...document.querySelectorAll("#maps .panel")].filter((p) => p.querySelector("path.area"));
+  const used = assumptionRows().filter((a) => a.scenario === "All scenarios" || a.scenario === SCENARIOS[scenario].name);
+  $("report").innerHTML = `<h1>${placeLabel()}</h1>
+    <p class="sub">${SCENARIOS[scenario].name}. New homes over 5 years, 2024 to 2028. Data Dwellers Scenario Tool, ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.</p>
+    <h2>How the scenarios compare</h2>
+    <table><tr><th>Scenario</th><th>Net new homes</th><th>Compared with baseline</th><th>Range</th><th>Change per year</th></tr>${Object.entries(all).map(([s, x]) =>
+      `<tr class="${s === scenario ? "on" : ""}"><td>${SCENARIOS[s].name}</td>${!ok(x) ? `<td colspan="4">Transit stops had not loaded</td>` :
+        `<td>${fmt(netOf(x.mid))}</td><td>${s === "baseline" ? "\u2013" : signed(netOf(x.mid) - base)}</td><td>${x.range ? x.range.map((y) => fmt(netOf(y))).join(" to ") : "\u2013"}</td><td>${pct(perYr(x.mid))}</td>`}</tr>`).join("")}</table>
+    <p class="small">${fmt(data.units)} homes today (ACS 2019\u20132023). Don't add the scenarios together, because the same lot could be counted twice.</p>
+    <h2>Year by year: ${SCENARIOS[scenario].name}</h2><table>${$("years").innerHTML}</table>
+    <div class="maps ${maps.length > 1 ? "two" : ""}">${maps.map((p) => `<div><h2>${p.querySelector("h4").textContent}</h2>${p.querySelector("svg").outerHTML}<p class="small">${p.querySelector(".legend").innerHTML}</p></div>`).join("")}</div>
+    ${ranks.length ? `<div class="keep"><h2>Top counties in ${state}${$("rankBy").value === "rate" ? ", per 1,000 homes" : ""}</h2>
+    <table><tr><th>Rank</th><th>County</th><th>Homes today</th><th>${scenario === "baseline" ? "Net new homes" : "Added by policy"}</th><th>Per 1,000 homes</th></tr>${ranks.map((x) =>
+      `<tr><td>${x.rank}</td><td>${x.d.name}</td><td>${fmt(x.d.units)}</td><td>${fmt(x.homes)}</td><td>${x.rate.toFixed(1)}</td></tr>`).join("")}</table></div>` : ""}
+    <div class="keep"><h2>Assumptions used</h2>
+    <table><tr><th>Assumption</th><th>Value</th><th>Set by</th></tr>${used.map((a) =>
+      `<tr><td>${a.assumption}</td><td>${a.unit === "$" ? "$" : ""}${a.unit === "year" ? a.value : a.value.toLocaleString()}${/^(\$|year)$/.test(a.unit) ? "" : (a.unit === "%" ? "" : " ") + a.unit}</td><td>${a.set_by}</td></tr>`).join("")}</table></div>
+    <div class="keep"><h2>What drives this and what it can't tell you</h2><ul>${$("explain").innerHTML}</ul>
+    <p class="small">These are rough estimates, not forecasts. ${SOURCES} This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.</p></div>`;
+}
+
+function download(make) {
+  const ready = loaded() && Object.keys(countyData).some((f) => f.startsWith($("state").value));
+  $("downloadStatus").textContent = ready ? "" : "Pick a place and wait for its results to load first.";
+  if (ready) make();
+}
+$("getYears").addEventListener("click", () => download(() => saveCsv(fileName("by-year", "csv"), d3.csvFormat(yearRows()))));
+$("getCounties").addEventListener("click", () => download(() => saveCsv(fileName("counties", "csv", $("state").selectedOptions[0].textContent), d3.csvFormat(countyRows()))));
+$("getAssumptions").addEventListener("click", () => download(() => saveCsv(fileName("assumptions", "csv"), d3.csvFormat(assumptionRows()))));
+$("getReport").addEventListener("click", () => download(() => {
+  const title = document.title;
+  buildReport();
+  document.title = fileName(scenario + "-report", "pdf").replace(/\.pdf$/, "");   // browsers use this as the file name
+  addEventListener("afterprint", () => { document.title = title; }, { once: true });
+  print();
+}));
 
 // ---------- tutorial: welcome, then a spotlight on each real part of the page ----------
 const TOUR = [

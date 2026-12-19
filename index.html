@@ -125,6 +125,22 @@
     table { border-collapse: collapse; width: 100%; margin-top: 12px; background: white; font-size: 16px; }
     th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; }
     th { background: var(--c1); }
+    .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+    #rankTable { min-width: 640px; } #rankTable tr.on { background: var(--c3); } #rankTable .link { padding: 0; text-align: left; }
+    /* The PDF report: only on paper */
+    #report { display: none; }
+    @page { margin: 14mm; }
+    @media print {
+      body { background: white; font-size: 12pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body > * { display: none !important; }
+      body > #report { display: block !important; }
+      #report h1 { font-size: 22pt; margin: 0; color: var(--c9); }
+      #report h2 { font-size: 14pt; margin: 14px 0 4px; color: var(--c8); break-after: avoid; }
+      #report table { font-size: 11pt; margin-top: 4px; } #report th, #report td { padding: 3px 6px; } #report tr { break-inside: avoid; }
+      #report tr.on { background: var(--c3); } #report p { margin: 4px 0; } #report .small { font-size: 10pt; color: #555; }
+      #report .maps.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } #report .maps > div, #report .keep { break-inside: avoid; }
+      #report .maps:not(.two) svg { max-width: 60%; } #report ul { margin: 4px 0; padding-left: 20px; }
+    }
   </style>
 </head>
 <body>
@@ -186,6 +202,16 @@
     <div class="scroll"><table id="years"></table></div>
     <p id="yearsNote" class="note"></p>
 
+    <h3>Download</h3>
+    <div class="downloads">
+      <button id="getReport" type="button" class="run">Report (PDF)</button>
+      <button id="getYears" type="button" class="run">Year by year (CSV)</button>
+      <button id="getCounties" type="button" class="run">All counties (CSV)</button>
+      <button id="getAssumptions" type="button" class="run">Assumptions (CSV)</button>
+    </div>
+    <p class="note">For the PDF, choose "Save as PDF" in the print window. To save a map, use the link under it.</p>
+    <p id="downloadStatus" class="note" role="status"></p>
+
     <section id="aduParcels" hidden>
       <h3>Which lots could have an ADU?</h3>
       <p>This runs the ADU Query test on every single-family lot in Philadelphia, using <a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history" target="_blank">OpenDataPhilly</a>. You can also test your own list of lots.</p>
@@ -230,6 +256,18 @@
     <div id="maps"></div>
     <div id="tip"></div>
 
+    <section id="rankings">
+      <h3>County rankings</h3>
+      <label for="rankBy">Rank by</label>
+      <select id="rankBy">
+        <option value="homes">Number of homes</option>
+        <option value="rate">Homes per 1,000 homes today</option>
+      </select>
+      <p id="rankNote" class="note">Pick a state to rank its counties.</p>
+      <div class="scroll"><table id="rankTable"></table></div>
+      <button id="rankMore" type="button" class="link" hidden></button>
+    </section>
+
     <h3>Compare scenarios</h3>
     <div id="bars"></div>
 
@@ -272,6 +310,8 @@
       </table>
     </details>
   </main>
+
+  <div id="report"></div>
 
   <div id="welcome" class="tour" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
     <h2 id="welcomeTitle">Welcome to the Scenario Tool</h2>

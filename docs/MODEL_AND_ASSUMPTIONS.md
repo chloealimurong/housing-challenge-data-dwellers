@@ -188,6 +188,8 @@ We apply it only to the rented share of new homes, because the test is about ren
 
 **Construction spending** = homes built × hard costs per home. The **spending index** sets today's building pace and cost to 100. It moves with population growth and with the policy.
 
+**County rankings** run the same steps on each county and sort the results, by number of homes or per 1,000 homes today. "Added by policy" is the five-year total before losses. Counties are worked out one at a time, so they may not add up exactly to the state result. Counties with missing data are left out, and ties share a rank.
+
 # Limitations and Known Edge Cases
 
 - **The policy scenarios are not validated.** Only the baseline is checked against real results (2014–2018 prediction against the 2019–2023 count).
@@ -202,8 +204,8 @@ We apply it only to the rented share of new homes, because the test is about ren
 - **Averages can hide differences.** The tool runs the fee scenario once on the whole state. Running it on each Pennsylvania county and adding them up gives about 1,400 homes instead of 1,300.
 - **All major stops count the same,** however often trains run.
 - **City results borrow the county's transit coverage.**
-- **Small places and tracts have wide survey error.** The tool does not show those margins.
-- **Connecticut** counties appear gray because the Census changed them.
+- **Small places and tracts have wide survey error.** The tool does not show those margins, so small gaps between ranked counties mean little.
+- **Connecticut uses planning regions instead of counties.** The state's 8 counties were replaced by 9 planning regions in the 2022 ACS. The 2014–2018 ACS has no numbers for them, so each region uses the whole state's population growth, and the accuracy check can't run for Connecticut.
 - **Scenarios can't be added together.** The same lot could be counted twice.
 
 # Sensitivity Notes

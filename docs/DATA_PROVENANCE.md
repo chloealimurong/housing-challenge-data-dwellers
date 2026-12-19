@@ -11,7 +11,7 @@ The tool uses public data only. Most of it loads live when someone picks a place
 | American Community Survey (ACS) 5-year | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2019–2023 | Live | US government work, public domain. [API terms](https://www.census.gov/data/developers/about/terms-of-service.html) | Public |
 | ACS 5-year, earlier period | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2014–2018 | Live | Same as above | Public |
 | Rural and urban population (P2) | Census Bureau, [2020 Census DHC](https://api.census.gov/data/2020/dec/dhc.html) | 2020 | Live | Same as above | Public |
-| Census tract shapes | Census Bureau, [TIGERweb](https://tigerweb.geo.census.gov/) | Current service | Live | US government work, public domain | Public |
+| Census tract shapes, and Connecticut planning regions | Census Bureau, [TIGERweb](https://tigerweb.geo.census.gov/) | Current service; ACS 2023 for Connecticut | Live | US government work, public domain | Public |
 | County shapes | [us-atlas](https://github.com/topojson/us-atlas), made from Census shapes | 3.0.1 | Live | [ISC](https://github.com/topojson/us-atlas/blob/master/LICENSE) | Third-party |
 | Transit stops | US DOT, [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore) | Current service | Live | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). We filter, group and count the stops. | Public |
 | Philadelphia properties (`opa_properties_public`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history) | Updated daily | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
@@ -56,7 +56,7 @@ No dataset was supplied by a state for the challenge.
 - **Permit values are state averages,** and may be lower than the true cost to build.
 - **The ACS growth rate reflects the 2020 Census,** which reset the population counts between our two periods.
 - **Transit stops do not show how often service runs.** Some agencies may be missing from the national map.
-- **Connecticut** changed its county boundaries, so its counties can't be compared over time.
+- **Connecticut** replaced its 8 counties with 9 planning regions in 2022. We use the planning regions, so they can't be compared with the older ACS.
 - **Live sources can change or go offline.** Results can shift slightly when a source is updated.
 
 # Restricted, Sensitive, or Personal Data

@@ -31,7 +31,7 @@ You need a free [Census API key](https://api.census.gov/data/key_signup.html) an
    python3 -m http.server 8000
    ```
 
-3. Go to `http://localhost:8000` and paste your key.
+3. Go to `https://chloealimurong.github.io/housing-challenge-data-dwellers/` and paste your key.
 
 Opening `index.html` by double-clicking won't load the files in `data/`, so use the server. Your key is saved only in your browser and is sent only to the Census API. Don't add it to the code.
 
@@ -52,6 +52,8 @@ GitHub runs the same tests on every push.
 3. Check the assumptions in step 5. Type your own numbers, or tick a ready-made choice that sets them for you.
 4. Read the result, then see "What moves the result most?"
 5. Click a county on the map to see its census tracts.
+6. See "County rankings" for the counties with the most homes added.
+7. Download a PDF report, CSV files or a map image.
 
 "How it works" at the top of the page replays the tutorial.
 
