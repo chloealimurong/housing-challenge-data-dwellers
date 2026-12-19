@@ -29,7 +29,7 @@
     .card .label { font-size: 14px; text-transform: uppercase; color: #666; }
     .card .value { font-size: 32px; font-weight: 700; color: var(--c9); }
     .card .range { font-size: 15px; color: #666; }
-    .bar-row { display: grid; grid-template-columns: 140px 1fr 80px; align-items: center; gap: 8px; margin: 6px 0; }
+    .bar-row { display: grid; grid-template-columns: 230px 1fr 130px; align-items: center; gap: 8px; margin: 6px 0; }
     .bar { height: 22px; background: var(--c5); border-radius: 4px; }
     .bar.selected { background: var(--c8); }
     details { background: white; border: 1px solid #e5e5e5; border-radius: 10px; padding: 12px 16px; margin-top: 16px; }
@@ -53,14 +53,40 @@
     #step5 button { font-size: 15px; background: none; border: 0; padding: 0; color: var(--c8); text-decoration: underline; cursor: pointer; }
     .datanote { background: var(--c1); border: 1px solid var(--c5); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 17px; line-height: 1.5; }
     #lossMethod, .field input { border: 2px solid var(--c7); background: #fff; max-width: 100%; }
+    select { max-width: 100%; }
+    .field .box span { white-space: nowrap; }
     .inputs { align-items: start; }
     .field label { text-transform: none; font-size: 15px; }
     .field .box { display: flex; align-items: center; gap: 6px; font-size: 16px; }
     .field .src, .field .state { font-size: 15px; color: #555; margin-top: 2px; }
+    .field input::placeholder { color: var(--c9); opacity: 1; }   /* a value filled in from data */
+    .field input:placeholder-shown { background: var(--c1); }
     .field.changed input { background: #e3ecf8; font-weight: 700; }
     .field.changed .state { color: var(--c8); }
-    #map path.stops { fill: none; stroke: #d1495b; stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+    .map path.stops { fill: none; stroke: #d1495b; stroke-width: 3; stroke-linecap: round; pointer-events: none; }
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d1495b; }
+    .scenarios button { margin: 0 6px 8px 0; }
+    .scenarios .info { display: inline-block; width: 20px; height: 20px; margin-left: 5px; border: 1px solid currentColor; border-radius: 50%;
+      box-sizing: border-box; font-size: 14px; line-height: 19px; text-align: center; }
+    #infoTip { position: absolute; z-index: 10; width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px;
+      background: white; border: 1px solid var(--c5); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 16px; }
+    .for { margin: 24px 0 -12px; font-size: 19px; }
+    .scroll { overflow-x: auto; }
+    #years { min-width: 760px; }
+    h4 { font-size: 18px; margin: 18px 0 6px; }
+    .bps { padding-bottom: 8px; }
+    .bps .big { font-size: 24px; color: var(--c9); }
+    .tag.bpsTag { background: #7fcdbb; color: var(--c9); border: 1px solid var(--c9); }
+    .link { background: none; border: 0; padding: 0 6px; color: var(--c8); text-decoration: underline; cursor: pointer; font-size: 16px; }
+    .funnel { display: grid; grid-template-columns: 180px 1fr 280px; gap: 10px; align-items: center; margin: 4px 0; }
+    .zips { max-height: 300px; overflow: auto; margin-top: 10px; }
+    .zips tr.on { background: var(--c3); }
+    #parcelMap { width: 100%; background: white; border-radius: 10px; margin-top: 10px; cursor: grab; touch-action: none; }
+    #parcelMap path { vector-effect: non-scaling-stroke; }
+    #parcelMap .tract { fill: #fafaf7; stroke: #ccc; stroke-width: 1; }
+    #parcelMap .lots { fill: none; stroke-width: 3; stroke-linecap: round; }
+    #parcelMap .fail { stroke: #b3b5a4; } #parcelMap .pass { stroke: #225ea8; }
+    .dot.pass { background: #225ea8; } .dot.fail { background: #b3b5a4; }
     /* Tutorial */
     .tour { position: fixed; inset: 0; z-index: 20; background: rgba(8,29,88,.88); color: #fff; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 16px; }
@@ -73,21 +99,27 @@
       background: var(--c9); border: 1px solid #fff; border-radius: 10px; color: #fff; text-align: center; font-size: 17px; }
     #bubbleText { font-family: "Mallanna", sans-serif; font-size: 23px; }
     #bubbleMore { margin: 4px 0 8px; }
-    @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 100px 1fr 60px; } }
+    @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 110px 1fr 70px; } .funnel { grid-template-columns: 1fr; gap: 2px; } }
     #status { color: #a05a00; font-size: 16px; margin-top: 12px; }
     #explain li { margin-bottom: 4px; }
     .placeholder { font-size: 13px; font-weight: 700; color: #a05a00; background: #fbecd8;
       padding: 2px 8px; border-radius: 10px; text-transform: uppercase; }
-    #map { width: 100%; height: auto; background: white; border-radius: 10px; margin-top: 8px; }
-    #map path { cursor: pointer; vector-effect: non-scaling-stroke; }
-    #map { cursor: grab; touch-action: none; }
-    #legend { margin: 8px 0 24px; line-height: 2; }
+    #maps { display: grid; gap: 20px; margin-top: 4px; }
+    .panel { min-width: 0; }
+    .map { width: 100%; height: auto; background: white; border-radius: 10px; cursor: grab; touch-action: none; }
+    .map path { cursor: pointer; vector-effect: non-scaling-stroke; }
+    .map.still, .map.still path { cursor: default; }
+    .key-item { display: inline-block; white-space: nowrap; }
+    .legend { margin: 4px 0 12px; line-height: 2; }
+    @media (min-width: 800px) { #maps.two { grid-template-columns: 1fr 1fr; } #errorMap { max-width: 640px; } }
     .swatch { display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin: 0 3px 0 8px; border: 1px solid #ddd; }
     #tip { position: absolute; display: none; background: white; border: 1px solid #ccc; border-radius: 6px;
       padding: 6px 10px; font-size: 15px; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
     .note { font-size: 16px; color: #555; }
-    #policies { margin-top: 16px; padding: 12px 16px; background: white; border: 1px solid #e5e5e5; border-radius: 10px; }
-    label.policy { display: inline-flex; align-items: center; gap: 6px; text-transform: none; font-weight: 400;
+    #policies { margin-top: 12px; padding: 4px 14px 10px; border: 2px solid var(--c7); border-radius: 8px; }
+    #policies h4 { margin: 8px 0 0; } #policies > .note { margin: 0 0 8px; }
+    .preset { color: var(--c8); }
+    label.policy { display: flex; align-items: baseline; gap: 6px; text-transform: none; font-weight: 400;
       font-family: "Mallanna", sans-serif; font-size: 17px; margin: 4px 18px 4px 0; cursor: pointer; }
     .run { font-size: 17px; padding: 8px 16px; background: var(--c8); color: white; border: 0; border-radius: 20px; cursor: pointer; }
     table { border-collapse: collapse; width: 100%; margin-top: 12px; background: white; font-size: 16px; }
@@ -112,55 +144,90 @@
       </div>
       <div class="scenarios">
         <label>4. Policy scenario</label>
-        <button data-s="baseline" class="active">Baseline</button>
-        <button data-s="adu">ADUs</button>
-        <button data-s="tod">Transit-oriented density</button>
-        <button data-s="fees">50% fee cut</button>
+        <button data-s="baseline" class="active" aria-describedby="about-baseline">Baseline <span class="info" aria-hidden="true">i</span></button><span id="about-baseline" hidden></span>
+        <button data-s="adu" aria-describedby="about-adu">Accessory Dwelling Units (ADUs) <span class="info" aria-hidden="true">i</span></button><span id="about-adu" hidden></span>
+        <button data-s="tod" aria-describedby="about-tod">Transit-Oriented Density <span class="info" aria-hidden="true">i</span></button><span id="about-tod" hidden></span>
+        <button data-s="fees" aria-describedby="about-fees">Development Fee Reduction <span class="info" aria-hidden="true">i</span></button><span id="about-fees" hidden></span>
       </div>
     </div>
-    <div id="policies"></div>
+    <div id="infoTip" role="tooltip" hidden></div>
 
     <details id="step5" open>
       <summary><strong>5. Assumptions</strong> <span id="changedCount" class="note"></span></summary>
       <p class="key"><span class="tag user">You set</span> a blue box is an assumption you can change.
-        <span class="tag data">From data</span> a yellow note is calculated from public data.
+        <span class="tag data">From data</span> yellow is filled in or calculated from public data.
         <button id="resetAll" type="button">Reset all</button></p>
       <div class="method">
         <label for="lossMethod">How to count homes lost</label>
         <select id="lossMethod">
-          <option value="ahs">American Housing Survey rate, adjusted for local risk</option>
-          <option value="completions">Homes lost per home completed (AHS and FRED)</option>
+          <option value="ahs">American Housing Survey: homes lost ÷ all homes</option>
           <option value="own">My own rate</option>
         </select>
       </div>
+      <div id="popNote" class="datanote">Pick a place to see its population and building numbers.</div>
+      <div id="popWarn" class="note"></div>
       <div id="lossNote" class="datanote">Pick a place to see the homes lost there.</div>
-      <div id="lossWarn" class="note"></div>
       <div id="costNote" class="datanote" hidden></div>
+      <div id="policies" hidden></div>
       <div id="assumptions" class="inputs"></div>
     </details>
     <div id="status">Paste your Census API key to start. <a href="https://api.census.gov/data/key_signup.html" target="_blank">Get a free key</a>.</div>
 
-    <div class="cards">
-      <div class="card"><div class="label">Homes today</div><div class="value" id="today">–</div></div>
-      <div class="card"><div class="label">Net new homes, 5 yrs</div><div class="value" id="net">–</div><div class="range" id="netRange"></div></div>
-      <div class="card"><div class="label">Percent change</div><div class="value" id="pct">–</div><div class="range" id="pctRange"></div></div>
+    <div id="results">
+      <p class="for">Results for <b id="resultsFor">–</b> · <span id="resultsScenario"></span></p>
+      <div class="cards">
+        <div class="card"><div class="label">Homes today</div><div class="value" id="today">–</div><div class="range">ACS 2019–2023</div></div>
+        <div class="card"><div class="label">Net new homes, 5-year total</div><div class="value" id="net">–</div><div class="range" id="netRange"></div></div>
+        <div class="card"><div class="label">Percent change <b>per year</b></div><div class="value" id="pct">–</div><div class="range" id="pctRange"></div></div>
+      </div>
     </div>
 
+    <h3>Year by year</h3>
+    <div class="scroll"><table id="years"></table></div>
+    <p id="yearsNote" class="note"></p>
+
+    <section id="aduParcels" hidden>
+      <h3>Which lots could have an ADU?</h3>
+      <p>This runs the ADU Query test on every single-family lot in Philadelphia, using <a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history" target="_blank">OpenDataPhilly</a>. You can also test your own list of lots.</p>
+      <label for="aduRule">Which rules?</label>
+      <select id="aduRule">
+        <option value="scenario">Our scenario: one ADU on any single-family lot with room</option>
+        <option value="today">Philadelphia's rules today (L&amp;I checklist)</option>
+      </select>
+      <p id="aduRuleNote" class="note"></p>
+      <button id="parcelRun" class="run">Check Philadelphia</button>
+      <span id="parcelStatus" class="note" role="status"></span>
+      <div id="parcelFunnel"></div>
+      <div id="zipBox" class="zips" hidden><table id="parcelZips"></table></div>
+      <div id="parcelMapBox" hidden><svg id="parcelMap"></svg><div id="parcelLegend" class="note"></div></div>
+      <h4>Test your own lots</h4>
+      <p class="note">Upload a CSV with a lot size column. House footprint, stories, zoning and building type are optional and make the answer more exact. The file stays on your computer.</p>
+      <input id="lotFile" type="file" accept=".csv,text/csv" aria-label="Upload a CSV of lots">
+      <button id="uploadSample" type="button" class="link">Download a template</button>
+      <button id="uploadGet" type="button" class="link" hidden>Download results</button>
+      <p id="uploadStatus" class="note" role="status"></p>
+      <div class="zips"><table id="uploadOut"></table></div>
+    </section>
+
+    <section id="todStops" hidden>
+      <h3>Transit stops and where density could go</h3>
+      <label for="stopSet">Which stops count?</label>
+      <select id="stopSet">
+        <option value="major">Major stops: rail, subway, light rail and trolley</option>
+        <option value="all">All stops, including bus</option>
+      </select>
+      <button id="todExample" class="run">City example: Philadelphia</button>
+      <div id="stopCounts" class="datanote"></div>
+      <h4 id="topTitle"></h4>
+      <div class="scroll"><table id="topAreas"></table></div>
+      <p class="note">Stops come from the US DOT <a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore" target="_blank">National Transit Map</a>. Stops within about 200 meters count as one place. The maps below show the same areas. Click a county to see its census tracts and stops.</p>
+    </section>
+
     <h3 id="mapTitle">Map: counties in this state</h3>
-    <select id="layer">
-      <option value="baseline">Baseline growth</option>
-      <option value="loss">Homes lost per year</option>
-      <option value="adu">Homes added by ADUs</option>
-      <option value="tod">Homes added by transit-oriented density</option>
-      <option value="fees">Homes added by the fee cut</option>
-      <option value="stops">Transit stops</option>
-      <option value="error">Baseline error (rural vs. urban check)</option>
-    </select>
     <button id="resetZoom" class="run">Reset zoom</button>
     <button id="backToState" class="run" style="display:none">← Back to state</button>
     <span class="note">Scroll or pinch to zoom, drag to move, click a county to see its census tracts.</span>
-    <svg id="map"></svg>
-    <div id="legend" class="note"></div>
+    <div id="maps"></div>
     <div id="tip"></div>
 
     <h3>Compare scenarios</h3>
@@ -178,23 +245,27 @@
     <h3>How well does the baseline work? Rural vs. urban counties</h3>
     <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS.
       A county counts as rural when at least half its people live in rural areas (2020 Census).
-      <strong>Error</strong> is predicted minus actual growth in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
+      <strong>Error</strong> is predicted minus actual change per year, in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
     <button id="btRun" class="run">Run for selected state</button>
     <span id="btStatus" class="note"></span>
-    <table id="btSummary"></table>
+    <div class="scroll"><table id="btSummary"></table></div>
+    <div id="errorMap" class="panel" hidden><h4></h4><svg class="map still"></svg><div class="legend note"></div></div>
     <details>
       <summary>Every county, largest error first</summary>
-      <table id="btCounties"></table>
+      <div class="scroll"><table id="btCounties"></table></div>
     </details>
     
     <details>
       <summary><strong>Where the numbers come from</strong></summary>
       <table>
         <tr><th>What</th><th>Source</th><th>How it gets here</th></tr>
-        <tr><td>Homes today, homes built, home values, incomes, rents, home age and type</td><td><a href="https://www.census.gov/programs-surveys/acs">American Community Survey</a>, 2019–2023</td><td>Live from the Census API</td></tr>
-        <tr><td>Homes lost</td><td><a href="https://www.huduser.gov/portal/datasets/cinch.html">American Housing Survey, Components of Inventory Change</a>, 2015–2017</td><td>Table in main.js</td></tr>
-        <tr><td>Homes completed, construction price changes</td><td><a href="https://fred.stlouisfed.org/">FRED, St. Louis Fed</a></td><td>Saved file, data/fred.json</td></tr>
-        <tr><td>Construction cost per home</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey</a>, apartments, 2021–2025</td><td>Saved file, data/bps_hard_cost.json</td></tr>
+        <tr><td>Homes, homes built, home values, incomes, rents</td><td><a href="https://www.census.gov/programs-surveys/acs">American Community Survey (ACS)</a>, 2019–2023</td><td>Live from the Census API</td></tr>
+        <tr><td>Population and its growth</td><td>ACS, 2014–2018 and 2019–2023</td><td>Live from the Census API</td></tr>
+        <tr><td>Homes lost ÷ all homes</td><td><a href="https://www.huduser.gov/portal/datasets/cinch.html">American Housing Survey, Components of Inventory Change</a>, 2015–2017</td><td>Table in main.js</td></tr>
+        <tr><td>Permit value per home (hard costs)</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey (BPS)</a>, apartments, 2021–2025</td><td>Saved file, data/bps_hard_cost.json</td></tr>
+        <tr><td>Construction price changes</td><td><a href="https://fred.stlouisfed.org/">FRED, St. Louis Fed</a></td><td>Saved file, data/fred.json</td></tr>
+        <tr><td>Development fees and the 50% cut</td><td>The challenge brief</td><td>Typed in step 5</td></tr>
+        <tr><td>Philadelphia lots</td><td><a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history">OpenDataPhilly</a>, Office of Property Assessment</td><td>Live from the city</td></tr>
         <tr><td>Transit stops</td><td><a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore">National Transit Map Stops</a>, US DOT</td><td>Live from the map service</td></tr>
         <tr><td>Rural and urban counties</td><td>2020 Decennial Census</td><td>Live from the Census API</td></tr>
         <tr><td>Everything in a blue box</td><td>Our team's starting values, or yours</td><td>Typed in step 5</td></tr>
@@ -204,7 +275,8 @@
 
   <div id="welcome" class="tour" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
     <h2 id="welcomeTitle">Welcome to the Scenario Tool</h2>
-    <p>Pick a place. Pick a policy.<br>See how many homes it could add in 5 years.</p>
+    <p>Pick a place. Pick a policy.<br>See how many homes it could add each year for 5 years.</p>
+    <p>The numbers are pulled live from the American Community Survey (ACS),<br>the Census Bureau's yearly survey of US homes and people.</p>
     <button id="tourStart" class="run">Show me how</button>
     <button class="tourSkip">Skip</button>
   </div>

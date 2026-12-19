@@ -1,6 +1,6 @@
 # Data Dwellers Scenario Tool
 
-How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick estimate for any US state, county, or city/town.
+How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick, year-by-year estimate for any US state, county, or city/town.
 
 **Live tool:** [add link]
 **Team:** Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano
@@ -11,10 +11,12 @@ Pick a place and a policy. The tool shows net new homes over five years, compare
 
 | Scenario | The question it asks |
 | --- | --- |
-| Baseline | What if building and losses continue at their recent pace? |
-| ADUs | What if owners who can afford it add a small second home? |
-| Transit-oriented density | What if lots near transit could hold more homes? |
-| 50% fee cut | What if developers paid half the usual fees? |
+| Baseline | What if building keeps following population growth? |
+| Accessory Dwelling Units (ADUs) | What if owners who can afford it add a small second home? |
+| Transit-Oriented Density | What if lots near major transit stops could hold more homes? |
+| Development Fee Reduction | What if development fees fell from $50,000 to $25,000 per home? |
+
+The ADU scenario can also test every single-family lot in Philadelphia, or a list of lots you upload.
 
 Every assumption can be changed. Blue boxes are yours to set. Yellow notes come from public data.
 
@@ -36,8 +38,8 @@ Opening `index.html` by double-clicking won't load the files in `data/`, so use 
 ## How to use it
 
 1. Choose a state, then a county or city if you want one.
-2. Choose a policy scenario and any policy options.
-3. Check the assumptions in step 5 and change any you disagree with.
+2. Choose a policy scenario.
+3. Check the assumptions in step 5. Type your own numbers, or tick a ready-made choice that sets them for you.
 4. Read the result, then see "What moves the result most?"
 5. Click a county on the map to see its census tracts.
 
@@ -47,9 +49,10 @@ Opening `index.html` by double-clicking won't load the files in `data/`, so use 
 
 | Data | Source | How it loads |
 | --- | --- | --- |
-| Homes, rents, incomes, home values | American Community Survey, 2019–2023 | Live |
+| Homes, population, rents, incomes, home values | American Community Survey, 2019–2023 (and 2014–2018 for population) | Live |
 | Homes lost | American Housing Survey, 2015–2017 | Typed into `main.js` |
-| Homes completed, construction prices | FRED, St. Louis Fed | `data/fred.json` |
+| Construction prices | FRED, St. Louis Fed | `data/fred.json` |
+| Philadelphia lots | OpenDataPhilly | Live |
 | Apartment permit values | Census Building Permits Survey, 2021–2025 | `data/bps_hard_cost.json` |
 | Transit stops | National Transit Map, US DOT | Live |
 | Rural and urban counties | 2020 Census | Live |
@@ -77,6 +80,7 @@ The page is plain HTML, CSS and JavaScript. It uses [D3](https://d3js.org/) and 
 - **These are rough estimates, not forecasts.** Use them to compare policies, not to set a budget or judge a single property.
 - **Only the baseline is checked against real results.** The policy scenarios are not.
 - **The ADU scenario may be too high.** It does not count the owner's current mortgage payment when testing what they can afford.
+- **The baseline depends heavily on population growth.** A small change in the growth rate moves the result a lot.
 - **The fee scenario may be too high.** It tests apartment projects but applies the effect to all new homes.
 - **Small places and tracts have wide survey error.**
 

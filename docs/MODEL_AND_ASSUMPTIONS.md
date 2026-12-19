@@ -1,6 +1,6 @@
 # Model & Assumptions Overview
 
-**In one sentence:** the tool estimates how many homes a place will gain in five years if nothing changes, then how many more it might gain under one of three housing policies.
+**In one sentence:** the tool estimates how many homes a place will gain each year for five years as its population grows, then how many more it might gain under one of three housing policies.
 
 Every number is one of two kinds, and the tool labels them on screen:
 
@@ -9,22 +9,24 @@ Every number is one of two kinds, and the tool labels them on screen:
 
 # Purpose and Scope
 
-**Question:** how many net new homes could a state, county or city gain in five years, and how much could one policy change that?
+**Question:** how many net new homes could a state, county or city gain each year from 2024 to 2028, and how much could one policy change that?
 
 **For:** state and local policymakers, planners and housing advocates.
 
-**Where:** any US state, county, or city/town (Census county subdivision). The map also shows census tracts.
+**Where:** any US state, county, or city/town (Census county subdivision). The map also shows census tracts. The tool opens on the whole state of Pennsylvania, and the place is always named above the results.
 
 **Scenarios:**
 
 | Scenario | What changes |
 | --- | --- |
-| Baseline | Nothing. Building and losses continue at their recent pace. |
-| ADUs | Owners with a suitable lot, enough home equity and enough income can add a small second home. |
-| Transit-oriented density | Single-family lots near transit stops may hold extra homes. |
-| 50% fee cut | Developer fees fall, so more projects make financial sense. |
+| Baseline | Nothing. Building follows population growth, minus the homes lost each year. |
+| Accessory Dwelling Units (ADUs) | One ADU is allowed on lots with a single-family building. ADUs are at least 600 sq ft, with no extra parking required. |
+| Transit-Oriented Density | Lots near major transit stops may hold more homes. |
+| Development Fee Reduction | Development fees fall by half, from $50,000 to $25,000 per home. |
 
-**Out of scope:** rents and prices, who lives in the new homes, individual parcels, combined policies, and years beyond five.
+These names and definitions come from the challenge brief.
+
+**Out of scope:** rents and prices, who lives in the new homes, combined policies, and years beyond five.
 
 # Data Sources and Cleaning Steps
 
@@ -33,14 +35,14 @@ Every number is one of two kinds, and the tool labels them on screen:
 | What you see | Source | Table or series | How it gets into the tool |
 | --- | --- | --- | --- |
 | Homes today | [American Community Survey (ACS)](https://www.census.gov/programs-surveys/acs), 2019–2023 | B25001 | Live, Census API |
-| Permit value ÷ true cost | Census permits and [construction spending](https://www.census.gov/construction/c30/pdf/pr202608.pdf), 2025 | Explained under Core Assumptions | Typed into `main.js` |
 | Homes built each year | ACS 2019–2023 | B25034, homes built 2020 or later | Live, Census API |
-| Home age and type (for local loss risk) | ACS 2019–2023 | B25034, B25024 | Live, Census API |
-| Homes lost, by region, age and type | [American Housing Survey (AHS), Components of Inventory Change 2015–2017](https://www.huduser.gov/PORTAL/datasets/cinch/cinch15/National-Report.pdf), HUD | Forward- and Backward-Looking Table A | Typed into `main.js` (`AHS`, `AGE_LOSS`, `TYPE_LOSS`) |
-| Homes completed, by region | [FRED](https://fred.stlouisfed.org/) | COMPUNETNSA, COMPUMWTNSA, COMPUSTNSA, COMPUWTNSA | `data/fred.json`, made by `R/fred.R` |
-| Construction price changes | FRED | [WPUIP231120](https://fred.stlouisfed.org/series/WPUIP231120), inputs to multifamily construction | `data/fred.json`, made by `R/fred.R` |
-| Construction cost per home | [Building Permits Survey (BPS)](https://www.census.gov/construction/bps/), Census, 2021–2025 combined | Permit value ÷ homes permitted, buildings with 5 or more homes | `data/bps_hard_cost.json` |
-| Transit stops | [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore), US DOT | All stops in the state | Live, map service |
+| Population and its growth | ACS 2014–2018 and 2019–2023 | B01003 | Live, Census API |
+| Homes lost ÷ all homes, by region | [American Housing Survey (AHS), Components of Inventory Change 2015–2017](https://www.huduser.gov/PORTAL/datasets/cinch/cinch15/National-Report.pdf), HUD | Forward- and Backward-Looking Table A | Typed into `main.js` (`AHS`) |
+| Permit value per home (hard costs) | [Building Permits Survey (BPS)](https://www.census.gov/construction/bps/), Census, 2021–2025 combined | Permit value ÷ homes permitted, buildings with 5 or more homes | `data/bps_hard_cost.json` |
+| Construction price changes | [FRED](https://fred.stlouisfed.org/) | [WPUIP231120](https://fred.stlouisfed.org/series/WPUIP231120), inputs to multifamily construction | `data/fred.json`, made by `R/fred.R` |
+| Development fees and the 50% cut | Challenge brief | – | Typed in step 5 |
+| Philadelphia lots | [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history), Office of Property Assessment | `opa_properties_public` | Live, city service |
+| Transit stops | [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore), US DOT | All stops in the state, with their type (bus, rail, subway and so on) | Live, map service |
 | Home values, mortgages, owner incomes | ACS 2019–2023 | B25076–B25078, B25081, B25118, B25032 | Live, Census API |
 | Rents | ACS 2019–2023 | B25056 | Live, Census API |
 | Rural or urban county | 2020 Decennial Census | P2 | Live, Census API |
@@ -54,36 +56,36 @@ Full provenance and licensing: [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
 
 - **Missing ACS values:** the Census marks these with negative codes. We treat them as missing, not as numbers.
 - **"Built 2020 or later" is not one year.** The ACS blends five survey years, so this group covers 1.6 years of building on average. We divide by 1.6 to get a yearly pace.
-- **AHS year-built labels:** two rows in the HUD table repeat a label. We read them in order as the 1940s and 1920s. The rows add up to the national total.
 - **Construction costs** are put in 2023 dollars to match ACS rents. The permits cover 2021–2025, and their average FRED price level (148.0) is almost the same as 2023 (147.9), so no change is needed now.
 - **County permit values are not used.** Some of them are house costs, because the county had no apartment permits. We use the state average instead.
+- **Transit stops** within about 200 meters count as one place, because each platform and each side of the street is its own row.
+- **Philadelphia lots:** we use single-family properties with a lot size on record. The tool never requests owner names.
 - **Counties with changed boundaries** (including all of Connecticut) are left out of the accuracy check.
 
 # Core Assumptions and Their Rationale
 
-## Homes lost
+## Baseline: new homes follow population
 
 | Assumption | Value | Rationale | Source |
 | --- | --- | --- | --- |
-| Yearly loss rate | Northeast 0.26%, Midwest 0.19%, South 0.18%, West 0.11% | Losses differ by region | AHS 2015–2017 |
-| Losses are net | Permanent losses minus older homes that rejoined the stock | A mobile home that moves, or a house split in two, is counted as lost in one row and added in another. Using losses alone would count too many. | AHS 2015–2017 |
-| Local risk | Raises or lowers the regional rate | Older homes, apartments and mobile homes are lost more often (table below) | AHS rates, ACS home mix |
+| New homes per person added | Homes built per year ÷ people added per year | Places that add people add homes | ACS |
+| Population growth | The place's own growth between the two ACS periods. Users can type another rate. | The most recent growth the ACS measured | ACS 2014–2018 and 2019–2023 |
+| Places that are shrinking or barely growing | Keep their recent building pace | The ratio has no meaning when few or no people are added | Our choice |
 
-Permanent losses per year by kind of home, before subtracting homes added back:
+**Example:** the ACS counts 33,803 homes in Pennsylvania built in 2020 or later. That covers 1.6 years on average, so the pace is 33,803 ÷ 1.6 = about 21,127 homes a year.
 
-| Built | Lost per year | | Type | Lost per year |
+## Homes lost
+
+Loss rate = AHS homes lost ÷ AHS total homes. Both numbers come from the same survey. Users can type their own rate instead.
+
+| Region | Homes lost for good, 2 yrs | Older homes added back | All homes | Lost per year |
 | --- | --- | --- | --- | --- |
-| 2010 or later | 0.27% | | Detached house | 0.24% |
-| 2000s | 0.28% | | Attached house | 0.33% |
-| 1990s | 0.23% | | Apartment (2+ homes) | 0.47% |
-| 1980s | 0.27% | | Mobile home, other | 1.28% |
-| 1970s | 0.34% | | | |
-| 1960s | 0.40% | | | |
-| 1950s | 0.23% | | | |
-| 1940s | 0.57% | | | |
-| Before 1940 | 0.73% | | | |
+| Northeast | 207,600 | 84,400 | 23,783,100 | 0.26% |
+| Midwest | 201,200 | 90,200 | 29,552,500 | 0.19% |
+| South | 447,000 | 256,800 | 51,890,500 | 0.18% |
+| West | 135,200 | 71,600 | 29,563,900 | 0.11% |
 
-"Risk" here means the age and type of homes. It does not include floods, fires or storms.
+We subtract homes added back because a mobile home that moves, or a house split in two, is counted as lost in one row and added in another.
 
 ## Policy scenarios
 
@@ -91,7 +93,7 @@ You can change these in step 5, except the loan terms marked "fixed". **Sourced*
 
 | Assumption | Value | Status | What the evidence says |
 | --- | --- | --- | --- |
-| ADU size | 600 sq ft | Sourced | New California ADUs average 615 sq ft ([UC Berkeley, 2021](https://www.urbandisplacement.org/wp-content/uploads/2021/09/Implementing-the-Backyard-Revolution.pdf)) |
+| ADU size | 600 sq ft | Challenge brief | The brief sets 600 sq ft as the minimum. New California ADUs average 615 sq ft ([UC Berkeley, 2021](https://www.urbandisplacement.org/wp-content/uploads/2021/09/Implementing-the-Backyard-Revolution.pdf)) |
 | ADU cost | $600 per sq ft | Checked: high | The California median was $250 in 2021 ([UC Berkeley](https://ternercenter.berkeley.edu/blog/cci-adu-survey)). A 2020 [Terner Center brief](https://ternercenter.berkeley.edu/wp-content/uploads/2020/08/Reaching_Californias_ADU_Potential_2020.pdf) uses $800 in one example. A lower cost means more ADUs. |
 | ADU loan rate | 7.5% | Sourced | Average home equity line: 7.49% in June 2026 ([Experian](https://experian.com/blogs/ask-experian/heloc-rates)) |
 | Payment limit (fixed) | 45% of income | Sourced | Fannie Mae's top limit for manually reviewed loans ([Selling Guide B3-6-02](https://selling-guide.fanniemae.com/sel/b3-6-02/debt-income-ratios)) |
@@ -99,53 +101,45 @@ You can change these in step 5, except the loan terms marked "fixed". **Sourced*
 | Loan terms (fixed) | 90% of cost, 20 years, up to 85% of home value | Judgment | – |
 | Able owners who build | 2% in 5 years | Judgment | To check a result: large US cities with permissive ADU rules issued 81 permits per 100,000 residents in 2025, or 26 outside California ([Pew, 2026](https://www.pew.org/research-and-analysis/reports/2026/10/accessory-dwelling-units-can-meaningfully-boost-housing-supply)) |
 | Lots that fit an ADU | 50% detached, 10% attached | Judgment | – |
-| Distance from transit | 0.5 mile | Sourced for rail | US DOT uses a half mile for rail and a quarter mile for bus rapid transit ([FHWA](https://www.fhwa.dot.gov/ipd/value_capture/vcsp/business_economic_case_primer/appendix_b.aspx)). Ours is generous for ordinary bus stops. |
+| Major transit stops | Rail, subway, light rail and trolley stops | Our choice | California law counts rail and bus rapid transit stations as major stops ([San Mateo County summary](https://www.smcgov.org/node/392520/)). The National Transit Map shows each stop's type but not how often service runs, so we leave buses out. Users can include them. |
+| Distance from transit | 0.5 mile | Sourced for rail | US DOT uses a half mile for rail and a quarter mile for bus rapid transit ([FHWA](https://www.fhwa.dot.gov/ipd/value_capture/vcsp/business_economic_case_primer/appendix_b.aspx)). This is generous if you include bus stops. |
 | Extra homes per lot | 2 | Checked | Three homes per lot, the minimum Auckland allowed on most of its single-house lots ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12345887)) |
 | Lots redeveloped | 1% in 5 years | Checked: cautious | With 2 extra homes per lot, this adds about 0.4% a year near transit. Seattle's rezoned areas grew about 2.5% a year, and other cases 1% to 2.5% ([UCLA Lewis Center](https://www.lewis.ucla.edu/2025/07/30/95-low-rise-multifamily-with-tobias-peter)). |
-| Fee cut | $4,000 per home | Sourced | Half of the $8,034 average apartment impact fee in a 2019 survey of 270 places ([report](https://cayimby.org/wp-content/uploads/2024/06/TheImpactofFees-Report-v3.pdf)). Replace it with your local fee: California's average is $21,703. |
-| Permit value ÷ true construction cost | 74% | Calculated | See below |
-| Land, fees and other costs | $50,000 per home | Checked | About 20% of total cost. Land alone is usually 10% to 20% ([Brookings](https://www.brookings.edu/articles/making-apartments-more-affordable-starts-with-understanding-the-costs-of-building-them/)). |
+| Soft costs (development fees) | $50,000 per home | Challenge brief | Planning, environmental review, building and impact fees |
+| Fee reduction | 50%, so $25,000 per home | Challenge brief | – |
+| Hard costs (construction) | BPS permit value per home; Pennsylvania is $139,252 | Data | The Census defines it as the [estimated value of the building shown on the permit](https://census.gov/construction/bps/faqs/def_faq.html) |
+| Land | 15% of total cost | Checked | Land is roughly 10% to 20% for a typical mid-rise project ([Brookings](https://www.brookings.edu/articles/making-apartments-more-affordable-starts-with-understanding-the-costs-of-building-them/)) |
 | Market cap rate | 5.5% | Checked | US apartment average was 5.8% in early 2026 ([CBRE](https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf)) |
 | Extra return developers need | 1.5 points | Sourced | Developers usually aim for 1.5 to 2 points ([MMCG](https://www.mmcginvest.com/post/from-pro-forma-to-value-converting-development-cash-flows-into-a-defensible-feasibility-study), an industry source) |
 | Homes occupied | 95% | Sourced | US apartment vacancy was 4.8% in early 2026 (CBRE, above) |
 | Operating cost | 35% of rent | Checked | With 95% occupancy this leaves 62% of rent as income. The industry average was 60% in 2021 ([NAA](https://www.naahq.org/sites/default/files/2022-10/2021%20Income_Expense%20IQ%20Executive%20Summary.pdf)). |
 
-**Why 74%?** Permits understate what buildings cost. In 2025, permits for buildings with 2 or more homes were worth [$86.5 billion](https://www2.census.gov/econ/bps/State/st2025a.txt). Spending on new apartment construction ran at about $116 billion a year ([Census](https://www.census.gov/construction/c30/pdf/pr202608.pdf), January to August 2025, scaled to 12 months). 86.5 ÷ 116.3 = 74%. The spending figure includes design, overhead and interest but not land, so those costs are left out of "land, fees and other costs". This is one national ratio; local permits may differ.
-
-The policy options in step 4 (a $25k grant, pre-approved plans and so on) change these values by placeholder amounts. The tool shows the new value under the box.
+**Ways to set the assumptions.** Step 5 also lists ready-made choices, such as a $25,000 ADU grant or faster permitting. These are not separate policies or models. Each one changes the numbers in the table above, and the tool shows which ones. The sizes are our placeholders, not researched values.
 
 # Methodological Approach
 
 ```
-Pick a place ──> load its data ──> BASELINE = (built per year − lost per year) × 5
-                                        │
-Pick a policy ──> step 5 values ──> + homes the policy adds ──> net new homes, with a range
+Pick a place ──> ACS population and homes built ──> homes built each year ─┐
+                 AHS homes lost ÷ all homes ──────> homes lost each year ──┤
+Pick a policy ─> step 5 values ─────────────────────> homes it adds ───────┴─> homes each year, 2024–2028
 ```
 
-**1. Homes lost per year**
+**1. Baseline, one year at a time**
 
 ```
-lost = homes today × regional loss rate × local risk
-local risk = (risk score of homes here) ÷ (risk score of the region's homes)
-risk score = (average loss rate for homes of these ages ÷ US rate)
-           × (average loss rate for homes of these types ÷ US rate)
+homes per person added = (homes built since 2020 ÷ 1.6 years)
+                         ÷ ((population 2019–2023 − population 2014–2018) ÷ 5 years)
+new homes this year    = homes per person added × (population × growth rate)
+homes lost this year   = homes at the start of the year × (AHS homes lost ÷ AHS all homes)
+homes at year end      = homes at the start + new homes + homes from the policy − homes lost
+percent change         = homes at year end ÷ homes at the start − 1
 ```
 
-A local risk of 1.2 means the homes here are 20% more likely to be lost than the region's.
+The tool shows the ratio per 1,000 people added. Both halves are yearly, so a 1.6-year count of homes is never divided by a 5-year count of people.
 
-Step 5 offers two other ways to count losses:
+If population is not growing, or the ratio is above 1 home per person added, the place keeps its recent building pace. If a user types a different growth rate there, the pace moves by the state's ratio (or the US ratio).
 
-- **Per home completed:** homes built here × the region's homes lost per home completed (AHS losses ÷ FRED completions).
-- **My own rate:** you type it.
-
-| Region | Permanently lost, 2 yrs | Added back | Completed, 2 yrs | Net loss per year | Net loss per home completed |
-| --- | --- | --- | --- | --- | --- |
-| Northeast | 207,600 | 84,400 | 205,000 | 0.26% | 0.60 |
-| Midwest | 201,200 | 90,200 | 331,300 | 0.19% | 0.34 |
-| South | 447,000 | 256,800 | 1,088,500 | 0.18% | 0.17 |
-| West | 135,200 | 71,600 | 508,700 | 0.11% | 0.13 |
-
-Completions are July 2015 to June 2017, close to the time between the two surveys.
+The tool's percent change is **per year**. The five-year total is shown below it.
 
 **2. ADUs**
 
@@ -156,39 +150,53 @@ homes added = lots that fit an ADU
             × share of able owners who build
 ```
 
+These are spread evenly over the five years.
+
+**The lot check (Philadelphia or your own file)** tests real lots one at a time. It does not change the result above it.
+
+| Rule | A lot passes if |
+| --- | --- |
+| Our scenario | It has a single-family building and at least 600 sq ft of open land. Open land = lot size − (living area ÷ stories). If the house size is unknown, the lot must be 1,600 sq ft or more. |
+| Philadelphia today | It is zoned RSA-5 or CMX-1, the building is detached or semi-detached, the lot is 1,600 sq ft or more, and the ADU is 800 sq ft or less ([L&I checklist](https://www.phila.gov/media/20220308130807/PZ_004_INF_Accessory-Dwelling-Unit-Checklist-rev-3.8.2022.pdf)) |
+
+It then multiplies the lots that pass by the share of owners who live there, the share who can afford an ADU, and the share who build. Those shares are averages for the whole city.
+
 **3. Transit-oriented density**
 
 ```
 homes added = single-family homes × share of land near a stop
             × extra homes per lot × share of lots redeveloped
-share of land near a stop = 1 − e^(−stops × buffer area ÷ land area)
+share of land near a stop = 1 − e^(−major stop places × buffer area ÷ land area)
 ```
 
 The second formula keeps overlapping buffers from being counted twice. It assumes stops are scattered at random.
 
-**4. Fee cut**
+**4. Development fee reduction**
 
 ```
-construction cost = permit value per home × FRED price change ÷ (permit value ÷ true cost)
-total cost        = construction cost + land, fees and other costs − fee cut
-rent needed       = total cost × required return ÷ (12 × occupancy × (1 − operating cost))
-homes added       = baseline construction × (share of rents high enough with the cut
-                                             ÷ share high enough without it − 1)
+hard costs   = BPS permit value per home × FRED price change
+soft costs   = development fees ($50,000 today, $25,000 with the policy)
+land         = 15% of total cost, the same before and after
+rent needed  = (land + hard + soft) × required return ÷ (12 × occupancy × (1 − operating cost))
+homes added  = new homes each year × (share of rents high enough with the cut
+                                      ÷ share high enough without it − 1)
 ```
+
+**Construction spending** = homes built × hard costs per home. The **spending index** sets today's building pace and cost to 100. It moves with population growth and with the policy.
 
 # Limitations and Known Edge Cases
 
 - **The policy scenarios are not validated.** Only the baseline is checked against real results (2014–2018 prediction against the 2019–2023 count).
 - **The ADU scenario may be too high.** The 45% income limit counts only the ADU loan. Lenders also count the owner's current mortgage and other debts. Expected rent from the ADU, which would help an owner qualify, is not counted either.
 - **The fee scenario may be too high.** It tests apartment costs and rents, then applies the effect to all new homes, including houses.
-- **Loss rates are regional and from 2015–2017.** They cannot show a local demolition program, a disaster or recent change.
-- **The two ways of counting losses can disagree widely, mostly in the Northeast.** Losses there were 60% of completions, so fast-growing places look much worse under the per-completion method.
-- **Local risk overlaps.** Age and type are multiplied as if unrelated. Places with many mobile homes may show too much loss, because part of that loss is homes being moved.
+- **The baseline depends heavily on population growth.** At zero growth, a place that had been growing gets no new homes at all. The ACS growth rate also reflects the 2020 Census, which reset the counts. Yearly Census estimates show Pennsylvania growing only [0.4% in total from 2020 to 2025](https://www.census.gov/quickfacts/PA), so try a lower rate.
+- **Loss rates are regional and from 2015–2017.** Every place in a region gets the same rate. They cannot show a local demolition program, a disaster or the age of local homes.
 - **Construction cost is a state average.** It misses differences between cities and rural areas in the same state.
-- **The permit correction (74%) is one national number from one year.**
-- **Bus stops get the same half-mile buffer as rail,** which is generous.
+- **Permit value may be lower than the true cost to build.** It is an estimate made when the permit is issued.
+- **Bus stops get the same half-mile buffer as rail** if you include them, which is generous.
+- **The lot check is a first screen, not a permit decision.** It does not check overlays, historic status, setbacks or owner occupancy. Under today's rules, the city also requires the ADU to fit inside an existing building.
 - **The fee model can behave oddly in weak markets.** Where few rents are high enough today, a small cut produces a large percentage jump. Read a large fee result in a low-rent area as a warning, not a forecast.
-- **All transit stops count the same,** whether a train comes every five minutes or a bus comes twice a day.
+- **All major stops count the same,** however often trains run.
 - **City results borrow the county's transit coverage.**
 - **Small places and tracts have wide survey error.** The tool does not show those margins.
 - **Connecticut** counties appear gray because the Census changed them.
@@ -196,31 +204,26 @@ homes added       = baseline construction × (share of rents high enough with th
 
 # Sensitivity Notes
 
-**What moves the result most?** is a live table in the tool. It moves homes built, homes lost and each assumption 25% down and up, one at a time, and puts the largest effect first. Below that, it shows the result if homes lost are counted another way.
+**What moves the result most?** is a live table in the tool. It moves population growth, homes built, homes lost and each assumption 25% down and up, one at a time, and puts the largest effect first.
 
 What always holds:
 
 | Change | Effect |
 | --- | --- |
+| Faster population growth | More new homes, in direct proportion where population is growing |
 | Double the share of able owners who build | ADU homes double |
 | Double the lots redeveloped, or the extra homes per lot | Transit homes double |
 | Lower ADU cost or size | ADU homes rise, more where incomes and values are modest |
 | Widen the distance from stops | Transit homes rise, but less where stops are already close together |
-| Switch to losses per home completed | Northeast results usually fall; the gap is smaller elsewhere |
-| Use an old permit year | Construction cost rises. A 2019 cost goes up 33% to reach 2023 dollars. |
+| Count bus stops too | Transit homes rise, most in places with no rail |
 
-Ranges on the cards: ADU and transit halve and double the uptake or redevelopment share. The fee cut moves the cap rate by 0.5 points. The baseline has no range, so use the accuracy check to judge it.
+Ranges on the cards: ADU and transit halve and double the share built or redeveloped. The fee reduction moves the cap rate by 0.5 points. The baseline has no range, so use the accuracy check to judge it.
 
-| Scenario and place | Assumption | 25% lower | 25% higher |
+**To do before submitting:** the model changed, so the earlier Pennsylvania figures (35,165 homes) no longer apply. Run the tool again and paste the new table here.
+
+| Scenario and place | Number changed | 25% lower | 25% higher |
 | --- | --- | --- | --- |
-| Baseline, Pennsylvania (35,165 homes) | Homes built per year | 8,756 | 61,573 |
-| Baseline, Pennsylvania (35,165 homes) | Homes lost per year | 52,782 | 17,548 |
-
-Counting losses per home completed instead gives 42,151 homes (+6,986).
-
-Net growth is the gap between about 105,600 homes built and 70,500 lost over
-five years. A 25% change in construction moves the result by about 75%, so
-read the baseline as a range.
+| | | | |
 
 # Intended Users and Appropriate Use Cases
 

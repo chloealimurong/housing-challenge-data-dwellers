@@ -1,31 +1,89 @@
-# Optional: command-contract examples
+# Data Dwellers Scenario Tool
 
-These are **optional** helpers. The challenge only requires that your README
-documents working **setup**, **run**, and **test** commands — it does not
-require any particular tool. Pick whichever of these fits your stack (or none),
-copy it to the repository root, and fill in your commands.
+How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick, year-by-year estimate for any US state, county, or city/town.
 
-The default CI workflow (`.github/workflows/ci.yml`) runs the **shell script
-trio** (`scripts/setup.sh` and `scripts/test.sh`) if present, so that trio is
-the lowest-friction way to get a green CI check in any language.
+**Live tool:** [add link]
+**Team:** Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano
 
-Contents:
+## What it does
 
-- `scripts/` — a POSIX shell script trio (`setup.sh`, `run.sh`, `test.sh`).
-- `Makefile.example` — the same contract as Make targets.
+Pick a place and a policy. The tool shows net new homes over five years, compares the scenarios, and maps the results by county or census tract.
 
-## Using the shell trio
+| Scenario | The question it asks |
+| --- | --- |
+| Baseline | What if building keeps following population growth? |
+| Accessory Dwelling Units (ADUs) | What if owners who can afford it add a small second home? |
+| Transit-Oriented Density | What if lots near major transit stops could hold more homes? |
+| Development Fee Reduction | What if development fees fell from $50,000 to $25,000 per home? |
 
-```
-mkdir -p scripts
-cp examples/command-contract/scripts/*.sh scripts/
-chmod +x scripts/*.sh
-# edit each script to run your real commands
-```
+The ADU scenario can also test every single-family lot in Philadelphia, or a list of lots you upload.
 
-## Using the Makefile
+Every assumption can be changed. Blue boxes are yours to set. Yellow notes come from public data.
 
-```
-cp examples/command-contract/Makefile.example Makefile
-# edit the setup/run/test targets
-```
+## Run it on your computer
+
+You need a free [Census API key](https://api.census.gov/data/key_signup.html) and an internet connection.
+
+1. Download or clone this repository.
+2. Open a terminal in the project folder and start a local server:
+
+   ```
+   python3 -m http.server 8000
+   ```
+
+3. Go to `http://localhost:8000` and paste your key.
+
+Opening `index.html` by double-clicking won't load the files in `data/`, so use the server. Your key is saved only in your browser and is sent only to the Census API. Don't add it to the code.
+
+## How to use it
+
+1. Choose a state, then a county or city if you want one.
+2. Choose a policy scenario and any policy options.
+3. Check the assumptions in step 5 and change any you disagree with.
+4. Read the result, then see "What moves the result most?"
+5. Click a county on the map to see its census tracts.
+
+"How it works" at the top of the page replays the tutorial.
+
+## Where the data comes from
+
+| Data | Source | How it loads |
+| --- | --- | --- |
+| Homes, population, rents, incomes, home values | American Community Survey, 2019–2023 (and 2014–2018 for population) | Live |
+| Homes lost | American Housing Survey, 2015–2017 | Typed into `main.js` |
+| Construction prices | FRED, St. Louis Fed | `data/fred.json` |
+| Philadelphia lots | OpenDataPhilly | Live |
+| Apartment permit values | Census Building Permits Survey, 2021–2025 | `data/bps_hard_cost.json` |
+| Transit stops | National Transit Map, US DOT | Live |
+| Rural and urban counties | 2020 Census | Live |
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page and its styles |
+| `main.js` | Data loading, models, map and tutorial |
+| `data/fred.json` | Saved FRED numbers |
+| `data/bps_hard_cost.json` | Saved permit values |
+| `R/fred.R` | Refreshes the FRED file |
+| `R/bps_hard_cost.R` | Made the current permit file |
+| `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
+| `MODEL_AND_ASSUMPTIONS.md` | How the model works, its assumptions and limits |
+| `DATA_PROVENANCE.md` | Data sources and licenses |
+
+The R scripts need the `jsonlite` package. Run them from the project folder, for example `Rscript R/fred.R`.
+
+The page is plain HTML, CSS and JavaScript. It uses [D3](https://d3js.org/) and TopoJSON, with nothing to install.
+
+## What to keep in mind
+
+- **These are rough estimates, not forecasts.** Use them to compare policies, not to set a budget or judge a single property.
+- **Only the baseline is checked against real results.** The policy scenarios are not.
+- **The ADU scenario may be too high.** It does not count the owner's current mortgage payment when testing what they can afford.
+- **The baseline depends heavily on population growth.** A small change in the growth rate moves the result a lot.
+- **The fee scenario may be too high.** It tests apartment projects but applies the effect to all new homes.
+- **Small places and tracts have wide survey error.**
+
+See [MODEL_AND_ASSUMPTIONS.md](MODEL_AND_ASSUMPTIONS.md) for the full list.
+
+## License
