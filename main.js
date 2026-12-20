@@ -2,7 +2,7 @@
 // Where the numbers come from (details in docs/MODEL_AND_ASSUMPTIONS.md):
 //   live    ACS 5-year 2019-2023 and 2014-2018 (Census API), transit stops (BTS National Transit Map),
 //           Philadelphia parcels (OpenDataPhilly)
-//   files   data/bps_hard_cost.json (Census building permits), data/fred.json (FRED)
+//   files   data/bps_hard_cost.json and data/bps_single_family.json (Census building permits), data/fred.json (FRED)
 //   table   home loss rates from the American Housing Survey (AHS constant below)
 //   user    everything in step 5 marked "You set"
 
@@ -12,20 +12,10 @@ const API_OLD = `${CENSUS}/2018/acs/acs5`;   // 2014-2018, for population growth
 const HORIZON = 5;
 const START_YEAR = 2023;                     // results run 2024 to 2028
 
-// A 5-year ACS pools 5 survey years, so "built since year X" counts homes built
-// between X and each survey year, averaged. This returns that average (in years).
-function exposure(acsEndYear, sinceYear) {
-  let total = 0;
-  for (let y = acsEndYear - 4; y <= acsEndYear; y++) total += Math.max(0, y - sinceYear + 0.5);
-  return total / 5;
-}
-const ACS_NEW_YEARS = exposure(2023, 2020); // = 1.6 years for "built 2020 or later"
-
 // ACS variables we need
 const VARS = {
   units: "B25001_001E",     // housing units
   pop: "B01003_001E",       // people
-  built2020: "B25034_002E", // built 2020 or later
   p25: "B25076_001E",       // home value, lower quartile
   p50: "B25077_001E",       // median
   p75: "B25078_001E",       // upper quartile
@@ -68,9 +58,11 @@ const ASSUMPTIONS = [
     src: "Filled in from the ACS. Type a number to replace it." },
   { group: "baseline", id: "lossRate", label: "My own yearly loss rate", unit: "%", pct: true, def: 0.2, step: 0.05, only: "own",
     src: "Homes lost \u00f7 all homes. Placeholder value." },
-  { group: "adu", id: "costSqft", label: "ADU cost per sq ft", unit: "$", def: 600, step: 10, src: "Team choice. California median was $250 in 2021 (<a href=\"https://ternercenter.berkeley.edu/blog/cci-adu-survey\" target=\"_blank\">UC Berkeley</a>)" },
-  { group: "adu", id: "aduSqft", label: "ADU size", unit: "sq ft", def: 600, step: 50, src: "Challenge minimum is 600. Average was 615 (<a href=\"https://www.urbandisplacement.org/wp-content/uploads/2021/09/Implementing-the-Backyard-Revolution.pdf\" target=\"_blank\">UC Berkeley, 2021</a>)" },
-  { group: "adu", id: "rate", label: "Loan interest rate", unit: "%", pct: true, def: 7.5, step: 0.25, src: "Average home equity line, 2026 (<a href=\"https://experian.com/blogs/ask-experian/heloc-rates\" target=\"_blank\">Experian</a>)" },
+  { group: "adu", id: "aduCost", label: "Cost to build one ADU", unit: "$", def: "", blank: "from BPS", step: 5000, src: "Filled in from BPS permits for single-family homes. Type a number to replace it." },
+  { group: "adu", id: "aduSqft", label: "ADU size, for the lot check", unit: "sq ft", def: 600, step: 50, src: "Challenge minimum is 600. Average was 615 (<a href=\"https://www.urbandisplacement.org/wp-content/uploads/2021/09/Implementing-the-Backyard-Revolution.pdf\" target=\"_blank\">UC Berkeley, 2021</a>)" },
+  { group: "adu", id: "cash", label: "Share of the cost paid in cash", unit: "%", pct: true, def: 20, step: 5, src: "Team choice. The owner borrows the rest" },
+  { group: "adu", id: "rate", label: "Loan interest rate", unit: "%", pct: true, def: 7.49, step: 0.25, src: "Average home equity line, November 2026 (<a href=\"https://fred.stlouisfed.org/series/BRMHELOC01\" target=\"_blank\">Bankrate, from FRED</a>)" },
+  { group: "adu", id: "term", label: "Years to repay the loan", unit: "years", def: 20, step: 5, src: "Home equity lines are often repaid over 10 or 20 years (<a href=\"https://www.consumerfinance.gov/ask-cfpb/what-is-a-heloc-en-107/\" target=\"_blank\">CFPB</a>)" },
   { group: "adu", id: "subsidy", label: "Grant per ADU", unit: "$", def: 0, step: 5000, src: "No grant today" },
   { group: "adu", id: "uptake", label: "Able owners who build, 5 yrs", unit: "%", pct: true, def: 2, step: 0.5, src: "Team judgment. Compare with <a href=\"https://www.pew.org/research-and-analysis/reports/2026/10/accessory-dwelling-units-can-meaningfully-boost-housing-supply\" target=\"_blank\">Pew, 2026</a>" },
   { group: "adu", id: "lotDet", label: "Detached lots that fit an ADU", unit: "%", pct: true, def: 50, step: 5, src: "Team judgment, no source found" },
@@ -170,7 +162,7 @@ const POLICIES = {
   adu: [
     { id: "aduGrant", label: "$25k ADU grant", text: "Provide homeowners with a $25,000 grant toward the cost of building an ADU.", effect: { subsidy: { add: 25000 } } },
     { id: "aduPlans", label: "Pre-approved ADU plans", text: "Offer pre-approved ADU plans, which we assume lower construction costs by 15% and increase the share of owners who build by half.",
-      effect: { costSqft: { mult: 0.85 }, uptake: { mult: 1.5 } } },
+      effect: { aduCost: { mult: 0.85 }, uptake: { mult: 1.5 } } },
   ],
   tod: [
     { id: "tod4", label: "Up to 4 homes per lot near transit", text: "Allow up to four homes on each single-family lot near transit.", effect: { todExtra: { set: 3 } } },
@@ -198,7 +190,7 @@ function applyPolicies(id, v) {
   return v;
 }
 
-// What a preset does to one assumption, such as "ADU cost per sq ft −15%"
+// What a preset does to one assumption, such as "Cost to build one ADU −15%"
 function presetEffect(id, e) {
   const a = ASSUME[id], show = (v) => (a.unit === "$" ? "$" + v.toLocaleString() : `${(a.pct ? v * 100 : v).toLocaleString()}${a.pct ? "" : " "}${v === 1 && a.unit === "miles" ? "mile" : a.unit}`);
   if ("set" in e) return `${a.label}: ${show(e.set)}`;
@@ -279,7 +271,7 @@ async function loadCounties() {
   $("place").innerHTML = `<option value="">Whole county</option>`;
   $("place").disabled = true;
   backtestErr = {}; tractFeatures = []; tractData = {};
-  loadPopulation().then(refresh).catch(() => ($("popWarn").textContent = "Population for 2014\u20132018 didn't load, so building stays at its recent pace."));
+  loadPopulation().then(refresh).catch(() => ($("popWarn").textContent = "Population for 2014\u20132018 didn't load. Type a growth rate here to see results."));
   resetZoom();
   await Promise.all([loadData(), loadCountyData()]);
 }
@@ -294,21 +286,19 @@ async function loadCountyData() {
     .catch(() => ($("status").textContent = "Couldn't load transit stops (National Transit Map)."));
 }
 
-// Population in the 2014-2018 ACS, to measure growth. Keys: "US", state, state+county, state+county+town
-let popThen = {}, stateRow = null, usRow = null;
+// Population in the 2014-2018 ACS, to measure growth. Keys: state, state+county, state+county+town
+let popThen = {}, stateRow = null;
 async function loadPopulation() {
-  const st = $("state").value, now = [VARS.pop, VARS.built2020];
-  const [usOld, us, stOld, stNow, coOld] = await Promise.all([
-    acsTable([VARS.pop], "us:1", "", API_OLD), acsTable(now, "us:1"),
+  const st = $("state").value, now = [VARS.pop];
+  const [stOld, stNow, coOld] = await Promise.all([
     acsTable([VARS.pop], `state:${st}`, "", API_OLD), acsTable(now, `state:${st}`),
     acsTable([VARS.pop], "county:*", `state:${st}`, API_OLD),
   ]);
   if ($("state").value !== st) return;
   $("popWarn").textContent = "";
-  popThen = { US: +usOld[0][VARS.pop], [st]: +stOld[0][VARS.pop] };
+  popThen = { [st]: +stOld[0][VARS.pop] };
   coOld.forEach((r) => (popThen[st + r.county] = +r[VARS.pop]));
-  const row = ([r]) => ({ pop: +r[VARS.pop], built2020: +r[VARS.built2020] });
-  usRow = row(us); stateRow = row(stNow);
+  stateRow = { pop: +stNow[0][VARS.pop] };
 }
 
 // Cities and towns inside a county (Census "county subdivisions")
@@ -381,36 +371,28 @@ const regionOf = (fips) => Object.keys(REGIONS).find((r) => REGIONS[r].split(" "
 const lossRate = (d) => ($("lossMethod").value === "own" ? num("lossRate") : netRate(regionOf(d.fips)));
 
 // ---------- baseline: new homes follow population growth ----------
-// new homes = (homes built per year / people added per year) x people expected to be added
-// Homes built: ACS 2019-2023 "built 2020 or later" / 1.6 years. People added: ACS 2014-2018 to 2019-2023, / 5 years.
-const pace = (d) => d.built2020 / ACS_NEW_YEARS;
+// new homes = people expected to be added x homes per person today
+// Growth is measured from the 2014-2018 to the 2019-2023 ACS. Where population shrinks, no new homes are needed.
+const homesPerPerson = (d) => d.units / d.pop;
 function population(d) {
-  const levels = [[d, popThen[d.key], "here"], [countyData[d.fips], popThen[d.fips], "this county"],
-                  [stateRow, popThen[d.fips.slice(0, 2)], "this state"], [usRow, popThen.US, "the US"]]
-    .filter(([r, then]) => r && r.pop > 0 && then > 0)
-    .map(([r, then, where]) => ({ where, then, now: r.pop, growth: (r.pop / then) ** (1 / 5) - 1, perPerson: pace(r) / ((r.pop - then) / 5) }));
-  if (!levels.length) return null;                                  // not loaded yet
-  const growth = levels[0].growth;                                  // a tract uses its county's growth
-  const addedPerYr = (d.pop - d.pop / (1 + growth) ** 5) / 5;
-  // Where people are leaving, or hardly arriving, homes per new person has no meaning. Use the next level up.
-  const ratio = levels.find((l) => l.growth > 0 && l.perPerson <= 1) || levels[levels.length - 1];
-  return { growth, addedPerYr, ratio, level: levels[0], own: ratio === levels[0] };
+  // The place's own growth, or the next area up if the older ACS has no match (a tract uses its county's)
+  const level = [[d, popThen[d.key], "here"], [countyData[d.fips], popThen[d.fips], "this county"],
+                 [stateRow, popThen[d.fips.slice(0, 2)], "this state"]].find(([r, then]) => r && r.pop > 0 && then > 0);
+  if (!level) return null;                                          // not loaded yet
+  const [r, then, where] = level;
+  return { growth: (r.pop / then) ** (1 / 5) - 1, level: { where, then, now: r.pop } };
 }
 
 // One place, one scenario, year by year
 function simulate(d, scn = "baseline", o = {}) {
   const p = population(d), rate = lossRate(d) * (nudge.lost ?? 1);
-  const growth = p ? (typed("popGrowth") === null ? p.growth : typed("popGrowth") / 100) * (nudge.popGrowth ?? 1) : 0;
+  const growth = (typed("popGrowth") === null ? p?.growth ?? NaN : typed("popGrowth") / 100) * (nudge.popGrowth ?? 1);
   const perYear = scn === "adu" ? aduHomes(d, o.uptake) / HORIZON : scn === "tod" ? todHomes(d, o.redev) / HORIZON : 0;
   const uplift = scn === "fees" ? feeUplift(d, o.cap) : 0;
-  let people = d.pop, usual = d.pop, stock = d.units;
+  let people = d.pop, stock = d.units;
   return Array.from({ length: HORIZON }, (_, i) => {
     const added = people * growth, start = stock;
-    // Where population is growing, this is ratio x people added. Elsewhere it is the recent pace,
-    // moved up or down only if the user's growth rate differs from the measured one.
-    const expected = !p ? 0 : p.own ? p.addedPerYr : usual * p.growth;
-    const built = Math.max(pace(d) + (p ? p.ratio.perPerson * (added - expected) : 0), 0) * (nudge.built ?? 1);
-    if (p) usual *= 1 + p.growth;
+    const built = Math.max(added * homesPerPerson(d), 0);
     const policy = perYear + built * uplift, lost = start * rate;
     people += added;
     stock += built + policy - lost;
@@ -421,21 +403,37 @@ const netOf = (rows) => rows[HORIZON - 1].stock - rows[0].start;                
 const policyHomes = (rows) => rows.reduce((t, r) => t + r.policy, 0);                        // added by the policy in 5 years
 const perYr = (rows) => (rows[HORIZON - 1].stock / rows[0].start) ** (1 / HORIZON) - 1;      // average change per year
 
-// ADU: owners whose home equity and income cover the build (ADU_decision_maker_v2)
-function aduShares(d) {
-  const need = Math.max(0.9 * num("costSqft") * num("aduSqft") - num("subsidy"), 0); // mortgage covers 90%, less any grant
-  const r = num("rate") / 12, n = 20 * 12;
-  const payment = need * r / (1 - Math.pow(1 + r, -n));
-  const incomeNeeded = (12 * payment) / 0.45;                 // DTI <= 45%
+// Cost to build one ADU = BPS permit value of a single-family home (data/bps_single_family.json, 2021-2025 permits),
+// for the county if it had 100 or more of these homes, otherwise for the state.
+let bpsHome = {};
+fetch("data/bps_single_family.json").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { bpsHome = j; refresh(); }).catch(() => {});
+function aduCost(d) {
+  const own = typed("aduCost"), st = d.fips.slice(0, 2);
+  const [permit, source] = own !== null ? [own, "typed by you"] : d.fips.length > 2 && bpsHome[d.fips] ? [bpsHome[d.fips], "this county"]
+    : bpsHome[st] ? [bpsHome[st], "state average"] : bpsHome.US ? [bpsHome.US, "US average"]
+    : [300000, "PLACEHOLDER, data/bps_single_family.json not found"];
+  return { permit, source, cost: applyPolicies("aduCost", permit * (nudge.aduCost ?? 1)) };
+}
 
-  // Share of homes worth enough: log-normal curve through the ACS quartiles
+// ADU: owners whose home equity and income cover the build (ADU_decision_maker_v2)
+function aduLoan(d) {
+  const need = Math.max((1 - Math.min(num("cash"), 1)) * aduCost(d).cost - num("subsidy"), 0);   // the cost, less cash and any grant
+  const r = num("rate") / 12, n = Math.max(num("term"), 1) * 12;
+  const payment = r > 0 ? need * r / (1 - Math.pow(1 + r, -n)) : need / n;
   const pctMort = d.withMort / d.ownUnits || 0.6;
-  const valueNeeded = need / (0.85 - 0.5 * pctMort);          // 85% CLTV minus est. balance
+  return { need, payment, incomeNeeded: (12 * payment) / 0.45,          // DTI <= 45%
+           valueNeeded: need / (0.85 - 0.5 * pctMort) };                // 85% CLTV minus est. balance
+}
+function aduScreens(d) {
+  const { need, incomeNeeded, valueNeeded } = aduLoan(d);
+  if (!need) return { value: 1, income: 1 };                             // nothing to borrow
+  // Share of homes worth enough: log-normal curve through the ACS quartiles
   const sd = (Math.log(d.p75) - Math.log(d.p25)) / (2 * 0.6745);
   const value = 1 - normCdf((Math.log(valueNeeded) - Math.log(d.p50)) / sd);
   // Share of owner households earning enough (linear within income brackets)
-  return (value || 0) * shareAbove(d.income, INC_LO, INC_HI, incomeNeeded);
+  return { value: value || 0, income: shareAbove(d.income, INC_LO, INC_HI, incomeNeeded) };
 }
+const aduShares = (d) => { const s = aduScreens(d); return s.value * s.income; };
 function aduHomes(d, uptake = num("uptake")) {
   const lotOk = d.ownDet * num("lotDet") + d.ownAtt * num("lotAtt");
   return lotOk * aduShares(d) * uptake;
@@ -491,6 +489,10 @@ const RENT_YEAR = 2023;   // ACS 2019-2023 rents are in 2023 dollars, so costs a
 let fredCost = { 2017: 103.9, 2018: 110.1, 2019: 111.0, 2020: 114.7, 2021: 136.1, 2022: 151.9, 2023: 147.9, 2024: 150.8, 2025: 154.4 };
 fetch("data/fred.json").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => {
   if (j.costIndex) fredCost = j.costIndex;
+  if (j.helocRate) {                                                     // the loan rate, unless the user has changed it
+    if (!isChanged(ASSUME.rate)) $("rate").value = j.helocRate.value;
+    ASSUME.rate.def = j.helocRate.value;
+  }
   refresh();
 }).catch(() => {});
 
@@ -575,11 +577,11 @@ function stopsInside(f, pts) {
 // ---------- render ----------
 const EXPLAIN = {
   baseline: [
-    "Driver: population growth. The ACS shows how many homes were built for each person added; we apply that to the people expected next.",
+    "Driver: population growth. New homes = people expected to be added × homes per person today. A place that is losing people gets no new homes.",
     "Can't tell you: future market swings, projects already in the pipeline, or local hazards such as flooding.",
   ],
   adu: [
-    "Driver: owners of single-family homes whose equity covers 90% of the ADU cost and whose income keeps DTI at or under 45%.",
+    "Driver: owners of single-family homes whose equity covers the part of the ADU cost they borrow and whose income keeps DTI at or under 45%.",
     "The share of able owners who actually build is a guess; the range halves and doubles it.",
     "Can't tell you: setbacks, utility hookups, or local permit hurdles.",
   ],
@@ -603,14 +605,14 @@ function showDataNotes() {
   // Show the data value inside the boxes that fill themselves in
   if (p) $("popGrowth").placeholder = (p.growth * 100).toFixed(2);
   if (typed("hardUnit") === null) $("hardUnit").placeholder = fmt(hardCost(data).cost);
-  $("popNote").innerHTML = `<span class="tag data">From ACS</span> <b>${fmt(data.built2020)}</b> homes built 2020 or later
-    \u00f7 ${ACS_NEW_YEARS} years = <b>${fmt(pace(data))}</b> a year.` + (!p ? "" : `<br>
-    Population went from ${fmt(p.level.then)} (2014\u20132018) to ${fmt(p.level.now)} (2019\u20132023)${p.level.where === "here" ? "" : ` in ${p.level.where}`}:
-    <b>${(p.growth * 100).toFixed(2)}%</b> a year.<br>` + (p.own
-      ? `That is <b>${fmt(p.ratio.perPerson * 1000)} new homes for every 1,000 people added</b>${p.level.where === "here" ? "" : ` in ${p.level.where}`}. New homes = this ratio \u00d7 the people expected each year.`
-      : `${p.growth > 0 ? "Population is barely growing here" : "Population is not growing here"}, so there is no useful homes-per-person ratio.
-         We keep the recent building pace${growth === null ? ". If you type a growth rate, we adjust that pace" : " and adjust it for your growth rate"} with the ratio for ${p.ratio.where} (${fmt(p.ratio.perPerson * 1000)} homes per 1,000 people).`)
-    + (growth === null ? "" : `<br><span class="tag user">You set</span> Growth of ${growth}% a year instead.`));
+  const used = growth === null ? p?.growth : growth / 100, people = data.pop * used;
+  $("popNote").innerHTML = `<span class="tag data">From ACS</span> ${fmt(data.units)} homes \u00f7 ${fmt(data.pop)} people = <b>${homesPerPerson(data).toFixed(3)} homes per person</b>.<br>` +
+    (!p ? "" : `Population went from ${fmt(p.level.then)} (2014\u20132018) to ${fmt(p.level.now)} (2019\u20132023)${p.level.where === "here" ? "" : ` in ${p.level.where}`}:
+    <b>${(p.growth * 100).toFixed(2)}%</b> a year.<br>`) +
+    (growth === null ? "" : `<span class="tag user">You set</span> Growth of ${growth}% a year instead.<br>`) +
+    (!Number.isFinite(people) ? "" : people > 0
+      ? `New homes in the first year = ${fmt(people)} people added \u00d7 ${homesPerPerson(data).toFixed(3)} = <b>${fmt(people * homesPerPerson(data))}</b>.`
+      : `Population is not growing, so the baseline has <b>no new homes</b>. Places like this usually still build some, so the real number is probably higher.`);
   $("lossNote").innerHTML = own
     ? `<span class="tag user">You set</span> <b>${pct(rate)}</b> of homes lost per year: ${fmt(rate * data.units)} of ${fmt(data.units)} homes.`
     : `<span class="tag data">From AHS</span> Homes lost \u00f7 all homes in the ${region}: ${fmt((r.gone - r.back) * 1000)} \u00f7 ${fmt(r.units * 1000)}
@@ -618,7 +620,9 @@ function showDataNotes() {
        <span class="note">Here that is ${fmt(rate * data.units)} of ${fmt(data.units)} homes in the first year. Homes lost = ${fmt(r.gone * 1000)} gone for good minus ${fmt(r.back * 1000)}
        older homes that came back, 2015\u20132017.</span>`;
 
-  $("costNote").hidden = scenario !== "fees";
+  if (typed("aduCost") === null) $("aduCost").placeholder = fmt(aduCost(data).permit);
+  $("costNote").hidden = scenario !== "fees" && scenario !== "adu";
+  if (scenario === "adu") showAduNote();
   if (scenario !== "fees") return;
   const h = hardCost(data), { before, after } = costs(data), f = feeEffect(data), share1 = (x) => (x * 100).toFixed(1) + "%", warn = h.source.startsWith("PLACEHOLDER");
   const row = (label, k, tag, why) => `<tr><td>${label} ${tag}</td><td>$${fmt(before[k])}</td><td>$${fmt(after[k])}</td><td class="note">${why}</td></tr>`;
@@ -637,14 +641,29 @@ function showDataNotes() {
     <p class="note">Homes added = new homes expected \u00d7 ${share1(f.rented)} of homes that are rented (ACS) \u00d7 the rise from ${share1(f.now)} to ${share1(f.then)}.</p>`;
 }
 
+// How the ADU cost turns into the share of owners who can pay for one
+function showAduNote() {
+  const c = aduCost(data), l = aduLoan(data), s = aduScreens(data), share1 = (x) => (x * 100).toFixed(1) + "%";
+  $("costNote").innerHTML = (c.source === "typed by you" ? "" : `<div class="bps"><span class="tag bpsTag">${c.source.startsWith("PLACEHOLDER") ? "Placeholder" : "BPS data"}</span>
+      <b class="big">$${fmt(c.permit)}</b> permit value per single-family home <span class="note">(${c.source}). Census Building Permits Survey, 2021\u20132025.
+      We use it as the cost of one ADU. It leaves out land, which the owner already has. A whole house is usually bigger than an ADU, so this may be too high.</span></div>`) +
+    `<table><tr><th>Paying for one ADU</th><th></th><th></th></tr>
+      <tr><td>Cost</td><td>$${fmt(c.cost)}</td><td class="note">${c.source === "typed by you" ? "typed by you" : "permit value, and any ready-made choice above"}</td></tr>
+      <tr><td>Owner pays in cash</td><td>$${fmt(c.cost * num("cash"))}</td><td class="note">${Math.round(num("cash") * 100)}% of the cost</td></tr>
+      <tr><td>Owner borrows</td><td>$${fmt(l.need)}</td><td class="note">the rest${num("subsidy") > 0 ? `, minus a $${fmt(num("subsidy"))} grant` : ""}</td></tr>
+      <tr><td>Monthly payment</td><td>$${fmt(l.payment)}</td><td class="note">${(num("rate") * 100).toFixed(2)}% over ${num1(num("term"))} years</td></tr>
+      <tr><td>Income needed</td><td>$${fmt(l.incomeNeeded)} a year</td><td class="note">${share1(s.income)} of owners here earn this much</td></tr>
+      <tr><td>Home value needed</td><td>$${fmt(l.valueNeeded)}</td><td class="note">${share1(s.value)} of owned homes here are worth this much</td></tr>
+      <tr><th>Owners who pass both</th><th>${share1(s.income * s.value)}</th><th></th></tr></table>`;
+}
+
 // What moves the result most: change one number at a time by 25% either way
 function showSensitivity() {
   const result = () => netOf(simulate(data, scenario));
   const now = result();
   if (!Number.isFinite(now)) return ($("sensitivity").innerHTML = "");
   const ids = ASSUMPTIONS.filter((a) => a.group === scenario && a.group !== "baseline" && a.id !== "bpsYear");
-  const items = [{ id: "popGrowth", label: (typed("popGrowth") ?? population(data)?.growth) < 0 ? "Population decline per year" : "Population growth per year" }, { id: "built", label: "Homes built per year" },
-                 { id: "lost", label: "Homes lost per year" },
+  const items = [{ id: "popGrowth", label: (typed("popGrowth") ?? population(data)?.growth) < 0 ? "Population decline per year" : "Population growth per year" }, { id: "lost", label: "Homes lost per year" },
                  ...(scenario === "fees" ? [{ id: "renters", label: "Share of homes that are rented" }] : []), ...ids];
   const rows = items.map((a) => {
     const at = (m) => { nudge = { [a.id]: m }; const v = result(); nudge = {}; return v; };
@@ -666,17 +685,17 @@ function placeLabel() {
 
 function showYears(rows) {
   const policy = scenario !== "baseline", fees = scenario === "fees";
-  // Construction spending follows homes built, which follow population. Index: 100 = the recent ACS building pace.
-  const hard = fees ? costs(data).after.hard : 0, base = fees ? pace(data) * costs(data).before.hard : 1;
+  // Construction spending follows homes built, which follow population. Index: 100 = the baseline in the first year.
+  const hard = fees ? costs(data).after.hard : 0, base = fees ? simulate(data)[0].built * costs(data).before.hard : 1;
   const spend = (r) => (r.built + r.policy) * hard;
   const th = ["Year", "Population", "Homes at start", "Built", ...(policy ? ["Added by policy"] : []), "Lost", "Net new", "Change from year before", "Homes at end",
               ...(fees ? ["Construction spending", "Spending index"] : [])];
   $("years").innerHTML = `<tr>${th.map((t) => `<th>${t}</th>`).join("")}</tr>` + rows.map((r) => `<tr>
     <td><b>${r.year}</b></td><td>${fmt(r.people)}</td><td>${fmt(r.start)}</td><td>${fmt(r.built)}</td>${policy ? `<td>${fmt(r.policy)}</td>` : ""}
     <td>${fmt(r.lost)}</td><td>${fmt(r.net)}</td><td><b>${pct(r.change)}</b></td><td>${fmt(r.stock)}</td>
-    ${fees ? `<td>$${fmt(spend(r) / 1e6)}M</td><td>${fmt(spend(r) / base * 100)}</td>` : ""}</tr>`).join("");
+    ${fees ? `<td>$${fmt(spend(r) / 1e6)}M</td><td>${base ? fmt(spend(r) / base * 100) : "\u2013"}</td>` : ""}</tr>`).join("");
   $("yearsNote").textContent = "Starts from the 2019\u20132023 ACS." + (policy && !fees ? " Policy homes are spread evenly over the 5 years." : "") +
-    (fees ? " Spending = homes built \u00d7 hard costs per home. Index: 100 is today's building pace and cost, so it moves with population growth and the policy." : "");
+    (fees ? " Spending = homes built \u00d7 hard costs per home. Index: 100 is the baseline in ${START_YEAR + 1}, so it moves with population growth and the policy." : "");
 }
 
 // All four scenarios for the place on screen, with the range for each policy
@@ -702,7 +721,7 @@ function render() {
   $("today").textContent = fmt(data.units);
   $("net").textContent = ready ? fmt(netOf(mid)) : "–";
   $("pct").textContent = ready ? pct(perYr(mid)) : "–";
-  $("netRange").textContent = !ready ? "loading transit stops…" : `about ${fmt(netOf(mid) / HORIZON)} a year` +
+  $("netRange").textContent = !ready ? (scenario === "tod" && !stopPts.length ? "loading transit stops…" : "loading population…") : `about ${fmt(netOf(mid) / HORIZON)} a year` +
     (r ? ` · range ${fmt(netOf(r[0]))} – ${fmt(netOf(r[1]))}` : "");
   $("pctRange").textContent = !ready ? "" : `${pct(mid[HORIZON - 1].stock / mid[0].start - 1)} in total after 5 years` +
     (r ? ` · range ${pct(perYr(r[0]))} – ${pct(perYr(r[1]))} a year` : "");
@@ -757,27 +776,29 @@ function showStops() {
 
 // ---------- backtest: rural vs urban counties ----------
 // Run the baseline from the 2014-2018 ACS, then compare with the change in housing units
-// measured by the 2019-2023 ACS. With growth as measured, new homes equal the recent building pace.
+// measured by the 2019-2023 ACS. Growth comes from the two ACS periods before that, so it uses nothing from the years it predicts.
 async function runBacktest() {
   const st = $("state").value;
   $("btStatus").textContent = "Loading county data…";
   try {
-    const [old, now, dec] = await Promise.all([
-      acsTable(["B25001_001E", "B25034_002E"], "county:*", `state:${st}`, API_OLD),
+    const [before, old, now, dec] = await Promise.all([
+      acsTable([VARS.pop], "county:*", `state:${st}`, `${CENSUS}/2013/acs/acs5`),
+      acsTable([VARS.units, VARS.pop], "county:*", `state:${st}`, API_OLD),
       acs("B25001_001E", "county:*", `state:${st}`),
       acs("P2_001N,P2_003N", "county:*", `state:${st}`, `${CENSUS}/2020/dec/dhc`),
     ]);
     const byCounty = (rows) => Object.fromEntries(rows.slice(1).map((r) => [r[r.length - 1], r]));
     const nowBy = byCounty(now), decBy = byCounty(dec);
-    const years = exposure(2018, 2014); // "built 2014 or later" in the 2014-2018 ACS
+    const popBefore = Object.fromEntries(before.map((r) => [r.county, +r[VARS.pop]]));   // 2009-2013
 
     // Skip counties whose boundaries changed between the two surveys (all of Connecticut, for one)
-    const same = old.filter((r) => nowBy[r.county] && decBy[r.county]);
+    const same = old.filter((r) => nowBy[r.county] && decBy[r.county] && popBefore[r.county] > 0);
     if (!same.length) throw new Error("This state's counties changed between the two surveys, so this check can't run here. The other results still work.");
     backtestErr = {};
     const counties = same.map((r) => {
       const units = +r.B25001_001E, fips = r.county;
-      const predicted = r.B25034_002E / years / units - lossRate({ fips: st });     // change per year
+      const growth = (+r[VARS.pop] / popBefore[fips]) ** (1 / 5) - 1;
+      const predicted = Math.max(growth, 0) - lossRate({ fips: st });     // change per year: homes grow with people, minus homes lost
       const actual = (+nowBy[fips][0] / units) ** (1 / 5) - 1;
       const ruralShare = +decBy[fips][1] / +decBy[fips][0];
       backtestErr[st + fips] = predicted - actual;
@@ -1252,7 +1273,7 @@ function assumptionRows() {
   const own = $("lossMethod").value === "own", group = { baseline: "All scenarios" };
   return ASSUMPTIONS.filter((a) => !a.only || a.only === $("lossMethod").value).map((a) => {
     const filled = a.def === "" && typed(a.id) === null;                     // a box left for the data to fill
-    const v = filled ? (a.id === "hardUnit" ? applyPolicies("hardUnit", hardCost(data).cost) : population(data)?.growth) : num(a.id);
+    const v = filled ? (a.id === "hardUnit" ? applyPolicies("hardUnit", hardCost(data).cost) : a.id === "aduCost" ? aduCost(data).cost : population(data)?.growth) : num(a.id);
     const choices = Object.values(POLICIES).flat().filter((p) => activePolicies.has(p.id) && p.effect[a.id]).map((p) => p.label);
     return { scenario: group[a.group] || SCENARIOS[a.group].name, assumption: a.label, value: round(a.pct ? v * 100 : v, 2), unit: a.unit,
       default: a.def === "" ? "from data" : a.def, set_by: [...(isChanged(a) ? ["you"] : []), ...choices].join("; ") || (filled ? "data" : "default") };

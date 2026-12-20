@@ -63,9 +63,10 @@ GitHub runs the same tests on every push.
 | --- | --- | --- |
 | Homes, population, rents, incomes, home values | American Community Survey, 2019–2023 (and 2014–2018 for population) | Live |
 | Homes lost | American Housing Survey, 2015–2017 | Typed into `main.js` |
-| Construction prices | FRED, St. Louis Fed | `data/fred.json` |
+| Construction prices and the ADU loan rate | FRED, St. Louis Fed | `data/fred.json` |
 | Philadelphia lots | OpenDataPhilly | Live |
 | Apartment permit values | Census Building Permits Survey, 2021–2025 | `data/bps_hard_cost.json` |
+| ADU cost (single-family permit values) | Census Building Permits Survey, 2021–2025 | `data/bps_single_family.json` |
 | Transit stops | National Transit Map, US DOT | Live |
 | Rural and urban counties | 2020 Census | Live |
 
@@ -76,9 +77,10 @@ GitHub runs the same tests on every push.
 | `index.html` | The page and its styles |
 | `main.js` | Data loading, models, map and tutorial |
 | `data/fred.json` | Saved FRED numbers |
-| `data/bps_hard_cost.json` | Saved permit values |
+| `data/bps_hard_cost.json`, `data/bps_single_family.json` | Saved permit values |
 | `R/fred.R` | Refreshes the FRED file |
-| `R/bps_hard_cost.R` | Made the current permit file |
+| `R/bps_hard_cost.R` | Made the current apartment permit file |
+| `R/bps_single_family.R` | Makes the single-family permit file |
 | `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
 | `tests/`, `scripts/test.sh` | Automated tests |
 | `package.json` | Lists the libraries the page loads, so GitHub can track them |
@@ -95,7 +97,7 @@ The page is plain HTML, CSS and JavaScript. It uses [D3](https://d3js.org/) and 
 
 - **These are rough estimates, not forecasts.** Use them to compare policies, not to set a budget or judge a single property.
 - **Only the baseline is checked against real results.** The policy scenarios are not.
-- **The ADU scenario may be too high.** It does not count the owner's current mortgage payment when testing what they can afford.
+- **The ADU scenario is uncertain in both directions.** It uses the cost of a whole house, which is probably too high for an ADU. It also does not count the owner's current mortgage payment when testing what they can afford.
 - **The baseline depends heavily on population growth.** A small change in the growth rate moves the result a lot.
 - **The fee scenario counts rental homes only.** It leaves out any homes for sale that a fee cut would add.
 - **Small places and tracts have wide survey error.**

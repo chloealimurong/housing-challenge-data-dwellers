@@ -180,7 +180,7 @@
           <option value="own">My own rate</option>
         </select>
       </div>
-      <div id="popNote" class="datanote">Pick a place to see its population and building numbers.</div>
+      <div id="popNote" class="datanote">Pick a place to see its population and homes per person.</div>
       <div id="popWarn" class="note"></div>
       <div id="lossNote" class="datanote">Pick a place to see the homes lost there.</div>
       <div id="costNote" class="datanote" hidden></div>
@@ -281,7 +281,7 @@
     <table id="sensitivity"></table>
 
     <h3>How well does the baseline work? Rural vs. urban counties</h3>
-    <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS.
+    <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS. Population growth comes from the 2009–2013 and 2014–2018 ACS.
       A county counts as rural when at least half its people live in rural areas (2020 Census).
       <strong>Error</strong> is predicted minus actual change per year, in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
     <button id="btRun" class="run">Run for selected state</button>
@@ -301,6 +301,8 @@
         <tr><td>Population and its growth</td><td>ACS, 2014–2018 and 2019–2023</td><td>Live from the Census API</td></tr>
         <tr><td>Homes lost ÷ all homes</td><td><a href="https://www.huduser.gov/portal/datasets/cinch.html">American Housing Survey, Components of Inventory Change</a>, 2015–2017</td><td>Table in main.js</td></tr>
         <tr><td>Permit value per home (hard costs)</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey (BPS)</a>, apartments, 2021–2025</td><td>Saved file, data/bps_hard_cost.json</td></tr>
+        <tr><td>Cost to build one ADU</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey (BPS)</a>, single-family homes, 2021–2025</td><td>Saved file, data/bps_single_family.json</td></tr>
+        <tr><td>ADU loan rate</td><td><a href="https://fred.stlouisfed.org/series/BRMHELOC01">Bankrate home equity line rate, from FRED</a></td><td>Saved file, data/fred.json</td></tr>
         <tr><td>Construction price changes</td><td><a href="https://fred.stlouisfed.org/">FRED, St. Louis Fed</a></td><td>Saved file, data/fred.json</td></tr>
         <tr><td>Development fees and the 50% cut</td><td>The challenge brief</td><td>Typed in step 5</td></tr>
         <tr><td>Philadelphia lots</td><td><a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history">OpenDataPhilly</a>, Office of Property Assessment</td><td>Live from the city</td></tr>

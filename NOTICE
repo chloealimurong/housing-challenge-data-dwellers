@@ -14,6 +14,9 @@ https://github.com/theturnout/housing-challenge-starter-template
 National Transit Map Stops, US Department of Transportation, Bureau of
 Transportation Statistics. CC BY 3.0 US. Filtered, grouped and counted.
 
+Home Equity Line of Credit Rate (BRMHELOC01), Copyright Bankrate, LLC,
+retrieved from FRED, Federal Reserve Bank of St. Louis. One value is used.
+
 The page loads these from a public server. They are not copied here:
   D3, Copyright Mike Bostock. ISC License.
   TopoJSON Client, Copyright Michael Bostock. ISC License.
