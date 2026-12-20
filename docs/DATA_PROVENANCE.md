@@ -9,13 +9,17 @@ The tool uses public data only. Most of it loads live when someone picks a place
 | Dataset | Source | Version / vintage | Access date | License / terms | Category |
 | --- | --- | --- | --- | --- | --- |
 | American Community Survey (ACS) 5-year | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2019–2023 | Live | US government work, public domain. [API terms](https://www.census.gov/data/developers/about/terms-of-service.html) | Public |
-| ACS 5-year, earlier period | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2014–2018 | Live | Same as above | Public |
+| ACS 5-year, earlier periods | Census Bureau, [Data API](https://www.census.gov/data/developers/data-sets/acs-5year.html) | 2014–2018, and 2009–2013 for the accuracy check | Live | Same as above | Public |
 | Rural and urban population (P2) | Census Bureau, [2020 Census DHC](https://api.census.gov/data/2020/dec/dhc.html) | 2020 | Live | Same as above | Public |
-| Census tract shapes, and Connecticut planning regions | Census Bureau, [TIGERweb](https://tigerweb.geo.census.gov/) | Current service; ACS 2023 for Connecticut | Live | US government work, public domain | Public |
+| Census tract and city shapes, and Connecticut planning regions | Census Bureau, [TIGERweb](https://tigerweb.geo.census.gov/) | Current service; ACS 2023 for Connecticut | Live | US government work, public domain | Public |
 | County shapes | [us-atlas](https://github.com/topojson/us-atlas), made from Census shapes | 3.0.1 | Live | [ISC](https://github.com/topojson/us-atlas/blob/master/LICENSE) | Third-party |
 | Transit stops | US DOT, [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore) | Current service | Live | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). We filter, group and count the stops. | Public |
 | Philadelphia properties (`opa_properties_public`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history) | Updated daily | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
+| Philadelphia building footprints (`LI_BUILDING_FOOTPRINTS`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/building-footprints/) | Updated by the city | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
+| Made-up lots, `examples/fake_lots_pittsburgh.csv` | Data Dwellers | – | December 2026 | Apache-2.0. Not real places. | Team-created |
 | Permit value per home, `data/bps_hard_cost.json` | Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | 2021–2025, combined | December 2026 | US government work, public domain | Team-created from public data |
+| Permit value per single-family home, `data/bps_single_family.json` | Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | 2021–2025, combined | December 2026 | US government work, public domain | Team-created from public data |
+| ADU loan rate, in `data/fred.json` | Bankrate, LLC, Home Equity Line of Credit Rate, through [FRED, BRMHELOC01](https://fred.stlouisfed.org/series/BRMHELOC01) | Week of November 11, 2026 | December 2026 | Copyright Bankrate, LLC. We keep one value and cite it. [FRED terms](https://fred.stlouisfed.org/legal/) | Third-party |
 | Construction prices, `data/fred.json` | Bureau of Labor Statistics through [FRED, WPUIP231120](https://fred.stlouisfed.org/series/WPUIP231120) | Yearly averages, 2017–2025 | December 2026 | BLS data is public domain. [FRED terms](https://fred.stlouisfed.org/legal/) | Team-created from public data |
 | Homes lost, by region | HUD, [Components of Inventory Change](https://www.huduser.gov/PORTAL/datasets/cinch/cinch15/National-Report.pdf), from the American Housing Survey | 2015–2017 | December 2026 | US government work, public domain | Public |
 | Pennsylvania test numbers, `tests/pennsylvania.json` | Census Bureau, ACS 5-year | 2019–2023 | December 2026 | US government work, public domain | Public |
@@ -28,20 +32,21 @@ No dataset was supplied by a state for the challenge.
 
 | Table | What we use it for |
 | --- | --- |
-| B25001, B25034 | Homes today, and homes built in 2020 or later |
-| B01003 | Population in both periods |
+| B25001 | Homes today |
+| B01003 | Population in each period, for growth and homes per person |
 | B25024 | Single-family homes, detached and attached |
 | B25032 | Owner-occupied single-family homes, and the share of homes that are rented |
 | B25076–B25078, B25081, B25118 | Home values, mortgages and owner incomes, for the ADU scenario |
 | B25056 | Rents, for the fee scenario |
 
 - The Census marks missing values with negative codes. We treat them as missing.
-- "Built 2020 or later" covers 1.6 years of building on average, because the ACS combines five survey years. We divide by 1.6.
 - Homes are assumed to be spread evenly inside each rent and income bracket.
 
 **Building Permits Survey.** We add up permit value and homes permitted for 2021 to 2025, for buildings with 5 or more homes, and divide one by the other. `R/bps_hard_cost.R` makes the file. The tool uses the state and US values only. Some county values in the file are house costs, because those counties had no apartment permits.
 
-**FRED.** `R/fred.R` averages the monthly index for each full year. We use it to put permit values in 2023 dollars, the same as ACS rents.
+For ADU costs we do the same for single-family homes, with `R/bps_single_family.R`. We leave out counties with fewer than 100 of these homes, or with an average under $50,000, and use the state average there.
+
+**FRED.** `R/fred.R` averages the monthly index for each full year. We use it to put permit values in 2023 dollars, the same as ACS rents. It also saves the latest weekly home equity line rate.
 
 **American Housing Survey.** We typed in the regional totals from the report's tables. Net homes lost = homes gone for good minus older homes that came back. We divide by 2 to get a yearly rate.
 

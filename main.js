@@ -9,6 +9,7 @@
 const CENSUS = "https://api.census.gov/data";
 const API = `${CENSUS}/2023/acs/acs5`;
 const API_OLD = `${CENSUS}/2018/acs/acs5`;   // 2014-2018, for population growth
+const TIGERWEB = "https://tigerweb.geo.census.gov/arcgis/rest/services";   // Census map shapes
 const HORIZON = 5;
 const START_YEAR = 2023;                     // results run 2024 to 2028
 
@@ -282,7 +283,7 @@ async function loadCountyData() {
   if ($("state").value !== st) return;                     // the user moved on
   countyData = Object.fromEntries(rows.map((r) => { const d = parseRow(r); return [d.fips, d]; }));
   drawMap();
-  loadStops().then(() => { render(); drawMap(); })
+  loadStops().then(() => { render(); drawMap(); loadCities().then(render).catch(() => {}); })
     .catch(() => ($("status").textContent = "Couldn't load transit stops (National Transit Map)."));
 }
 
@@ -453,10 +454,14 @@ function stopSummary(pts) {
 const stopsIn = (fips) => (fips.length === 11 ? stopsByTract : stopsByCounty)[fips];
 function todCoverage(fips) {
   const stops = stopsIn(fips), area = fips.length === 11 ? tractArea[fips] : countyArea[fips];
+  return nearStops(stops, area);
+}
+function nearStops(stops, area) {
   if (stops === undefined || !area) return NaN;
   const buffer = Math.PI * (num("todMiles") * 1.609) ** 2;   // km²
   return 1 - Math.exp(-stops[stopSet()] * buffer / area);
 }
+const cityHomes = (c) => c.lots * nearStops(c.stops, c.area) * num("todExtra") * num("todRedev");
 function todHomes(d, redev = num("todRedev")) {
   let cov;
   if (d.geoid.length === 11) cov = todCoverage(d.geoid);      // a tract
@@ -542,9 +547,10 @@ function feeUplift(d, cap) {
 const NTM = "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/" +
             "NTAD_National_Transit_Map_Stops/FeatureServer/0/query";
 let stopsByCounty = {}, countyArea = {}, stopPts = [], statePts = [];
+let cities = [];   // the state's 10 largest cities, with their stops and land area
 
 async function loadStops() {
-  stopsByCounty = {}; stopPts = [];
+  stopsByCounty = {}; stopPts = []; cities = [];
   const st = $("state").value;
   const features = await stateFeatures();
   const [[w, s], [e, n]] = d3.geoBounds({ type: "FeatureCollection", features });
@@ -567,6 +573,24 @@ async function loadStops() {
     countyArea[f.id] = d3.geoArea(f) * 6371 ** 2;   // km²
   }
   countTractStops();
+}
+
+// The 10 largest cities in the state, so the transit example works anywhere. City limits can cross county lines.
+const PLACES = `${TIGERWEB}/Generalized_ACS2023/Places_CouSub_ConCity_SubMCD/MapServer`;   // 10 = cities, 11 = other named places
+async function loadCities() {
+  const st = $("state").value;
+  const rows = await acsTable([VARS.pop, VARS.units, VARS.sfDet, VARS.sfAtt], "place:*", `state:${st}`);
+  const top = rows.sort((a, b) => b[VARS.pop] - a[VARS.pop]).slice(0, 10), where = `GEOID IN (${top.map((r) => `'${st}${r.place}'`).join(",")})`;
+  const [shapes, others, counties] = await Promise.all([censusShapes(`${PLACES}/10/query`, where).catch(() => []),
+    censusShapes(`${PLACES}/11/query`, where).catch(() => []), stateFeatures()]);
+  if ($("state").value !== st) return;
+  const byId = Object.fromEntries([...shapes, ...others].map((f) => [f.id, f]));
+  cities = top.filter((r) => byId[st + r.place]).map((r) => {
+    const f = byId[st + r.place], middle = d3.geoCentroid(f);
+    return { name: r.NAME.split(",")[0].replace(/ (city|town|village|borough|municipality|CDP|metropolitan government|metro government|unified government|urban county|consolidated government)?( \(balance\))?$/, ""),
+      pop: +r[VARS.pop], lots: clean(r[VARS.sfDet]) + clean(r[VARS.sfAtt]), stops: stopSummary(stopsInside(f, stopPts)), area: d3.geoArea(f) * 6371 ** 2,
+      county: counties.find((c) => d3.geoContains(c, middle))?.id || "" };
+  });
 }
 
 function stopsInside(f, pts) {
@@ -593,7 +617,7 @@ const EXPLAIN = {
   fees: [
     "Driver: a project is built when its rent-based NOI ÷ development cost clears the required yield (cap rate + spread). Cutting fees lowers soft costs, so more rents clear.",
     "Homes added = new homes expected × share of homes that are rented × the rise in the share of rents high enough to build. The range moves the cap rate ±0.5 pt.",
-    "Can't tell you: whether savings reach renters, or lot supply. It counts rental projects only, so it leaves out any homes for sale the cut would add.",
+    "Can't tell you: whether savings reach renters, or lot supply. It tests rents only. Many counties are mostly owners paying mortgages, so we assume the homes a fee cut adds would be rentals.",
   ],
 };
 
@@ -771,6 +795,10 @@ function showStops() {
     : `<tr><th>${tracts ? "Census tract" : "County"}</th><th>Stop places</th><th>Land near a stop</th><th>Single-family homes</th><th>Homes added, 5 yrs</th></tr>` +
       top.map(({ d, homes, near, n }) => `<tr><td>${d.name}</td><td>${fmt(n)}</td><td>${Math.round(near * 100)}%</td>
         <td>${fmt(d.sfDet + d.sfAtt)}</td><td><b>${fmt(homes)}</b></td></tr>`).join("");
+  $("cityTitle").textContent = cities.length ? `City examples: the ${cities.length} largest in ${$("state").selectedOptions[0].textContent}` : "";
+  $("cityTable").innerHTML = !cities.length ? "" : `<tr><th>City</th><th>People</th><th>Stop places</th><th>Land near a stop</th><th>Single-family homes</th><th>Homes added, 5 yrs</th></tr>` +
+    cities.map((c) => `<tr><td>${c.county ? `<button type="button" class="link" data-city="${c.county.slice(2)}">${c.name}</button>` : c.name}</td><td>${fmt(c.pop)}</td><td>${fmt(c.stops[stopSet()])}</td>
+      <td>${Math.round(nearStops(c.stops, c.area) * 100)}%</td><td>${fmt(c.lots)}</td><td><b>${fmt(cityHomes(c))}</b></td></tr>`).join("");
   $("topTitle").textContent = `Where density could go: top ${tracts ? "census tracts" : "counties"} in ${where}`;
 }
 
@@ -832,7 +860,6 @@ async function runBacktest() {
 }
 
 // ---------- tracts for the selected county (map drill-down) ----------
-const TIGERWEB = "https://tigerweb.geo.census.gov/arcgis/rest/services";
 const TIGER = `${TIGERWEB}/TIGERweb/Tracts_Blocks/MapServer/10/query`;
 // Connecticut replaced its 8 counties with 9 planning regions in 2022. The ACS uses the regions, but the usual
 // map files still have the old counties, so Connecticut's shapes come from the Census's ACS 2023 maps.
@@ -926,6 +953,7 @@ async function drawMap() {
   $("backToState").style.display = tracts ? "inline-block" : "none";
 
   const keys = MAPS[scenario].filter((k) => !(tracts && k === "pop"));   // tract boundaries changed in 2020, so no tract growth
+  d3.select("#maps .preview").remove();
   const panels = d3.select("#maps").selectAll("div.panel").data(keys, (k) => k).join((enter) => {
     const p = enter.append("div").attr("class", "panel");
     p.append("h4"); p.append("svg").attr("class", "map").call(zoom); p.append("div").attr("class", "legend note");
@@ -1022,11 +1050,8 @@ $("county").addEventListener("change", loadPlaces);
 $("place").addEventListener("change", loadData);
 
 $("stopSet").addEventListener("change", () => { render(); drawMap(); });
-$("todExample").addEventListener("click", async () => {       // Philadelphia, down to census tracts
-  if ($("state").value !== "42") { $("state").value = "42"; await loadCounties(); }
-  $("county").value = "101";
-  await loadPlaces();
-});
+// A city opens the census tracts of the county it is mostly in
+$("cityTable").addEventListener("click", (e) => { if (e.target.dataset.city) { $("county").value = e.target.dataset.city; loadPlaces(); } });
 
 // The official description of each scenario: hover over its name, tab to it, or tap the i inside it
 const hideTip = () => ($("infoTip").hidden = true);
@@ -1118,7 +1143,48 @@ async function mapZip(zip) {
       lot: +r.total_area, livable: +r.total_livable_area, stories: +r.number_stories }));
     $("parcelStatus").textContent = "";
     showParcels(); drawParcels();
+    try {
+      await addFootprints(zip);
+    } catch { if (parcelWhere === zip) $("parcelStatus").textContent = "Building footprints didn't load, so each lot is shown as a dot."; }
   } catch (e) { $("parcelStatus").textContent = e.message; }
+}
+
+// Building footprints from the City of Philadelphia. A building belongs to the lot with the same address,
+// or to the lot whose point falls inside it.
+const FOOTPRINTS = "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/LI_BUILDING_FOOTPRINTS/FeatureServer/0/query";
+async function addFootprints(zip) {
+  const lots = parcelRows, note = (t) => { if (parcelWhere === zip) $("parcelStatus").textContent = t; };
+  note("Loading building footprints\u2026");
+  const edge = (k) => { const v = lots.map((p) => p[k]).sort(d3.ascending); return [d3.quantileSorted(v, 0.002) - 0.0005, d3.quantileSorted(v, 0.998) + 0.0005]; };   // ignores a few misplaced points
+  const [w, e] = edge("x"), [s, n] = edge("y");
+  const ask = (more) => fetch(`${FOOTPRINTS}?${new URLSearchParams({ where: "fcode=1810", geometry: `${w},${s},${e},${n}`, geometryType: "esriGeometryEnvelope", inSR: 4326, ...more })}`)
+    .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error.message); return j; });
+  const { count } = await ask({ returnCountOnly: true, f: "json" }), buildings = [], pages = d3.range(0, count, 2000);
+  for (let i = 0; i < pages.length; i += 6) {               // 2,000 buildings a page, six pages at a time
+    const got = await Promise.all(pages.slice(i, i + 6).map((resultOffset) => ask({ outFields: "address", outSR: 4326, geometryPrecision: 6, orderByFields: "objectid", resultOffset, resultRecordCount: 2000, f: "geojson" })));
+    if (parcelWhere !== zip || parcelRows !== lots) return;
+    for (const g of got) buildings.push(...g.features);
+    note(`Loading building footprints: ${Math.min(100, Math.round(buildings.length / count * 100))}%`);
+  }
+  matchFootprints(lots, buildings);
+  note("");
+  drawParcels();
+}
+function matchFootprints(lots, buildings) {
+  const tidy = (t) => String(t || "").toUpperCase().replace(/\s+/g, " ").trim(), cell = (x, y) => `${Math.floor(x / 0.0005)},${Math.floor(y / 0.0005)}`;
+  const byAddress = new Map(lots.map((p) => [tidy(p.id), p])), grid = new Map();
+  for (const p of lots) { p.shape = []; const k = cell(p.x, p.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
+  for (const b of buildings) {
+    if (!b.geometry) continue;
+    const polygons = b.geometry.type === "Polygon" ? [b.geometry.coordinates] : b.geometry.coordinates, outer = polygons[0][0];
+    let lot = byAddress.get(tidy(b.properties.address));
+    if (!lot) {
+      const [x0, x1] = d3.extent(outer, (c) => c[0]), [y0, y1] = d3.extent(outer, (c) => c[1]);
+      for (let i = Math.floor(x0 / 0.0005); i <= Math.floor(x1 / 0.0005) && !lot; i++) for (let j = Math.floor(y0 / 0.0005); j <= Math.floor(y1 / 0.0005) && !lot; j++)
+        lot = (grid.get(`${i},${j}`) || []).find((p) => d3.polygonContains(outer, [p.x, p.y]));
+    }
+    if (lot) lot.shape.push(...polygons.flat());            // rings; drawn with evenodd, so courtyards stay open
+  }
 }
 
 function showParcels() {
@@ -1145,8 +1211,8 @@ function showParcels() {
   $("zipBox").hidden = false;
 }
 
-// Each lot is a dot: dark = passes, pale = doesn't
-const parcelZoom = d3.zoom().scaleExtent([1, 40]).on("zoom", (e) => d3.select("#parcelMap g").attr("transform", e.transform));
+// Each lot is drawn as its building footprint, or a dot if it has none: dark = passes, pale = doesn't
+const parcelZoom = d3.zoom().scaleExtent([1, 60]).on("zoom", (e) => d3.select("#parcelMap g").attr("transform", e.transform));
 function drawParcels() {
   $("parcelMapBox").hidden = false;
   const [rule, size] = [$("aduRule").value, num("aduSqft")];
@@ -1157,7 +1223,10 @@ function drawParcels() {
   const g = svg.selectAll("g").data([null]).join("g");
   g.selectAll("path.tract").data(phlShapes).join("path").attr("class", "tract").attr("d", path);
   g.selectAll("path.lots").data([false, true]).join("path").attr("class", (ok) => `lots ${ok ? "pass" : "fail"}`).raise()
-    .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok).map((p) => `M${p.at[0].toFixed(2)} ${p.at[1].toFixed(2)}h0`).join(""));
+    .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok && !p.shape?.length).map((p) => `M${p.at[0].toFixed(2)} ${p.at[1].toFixed(2)}h0`).join(""));
+  g.selectAll("path.building").data([false, true]).join("path").attr("class", (ok) => `building ${ok ? "pass" : "fail"}`)
+    .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok && p.shape?.length)
+      .map((p) => p.shape.map((ring) => "M" + ring.map((c) => project(c).map((v) => v.toFixed(2)).join(" ")).join("L") + "Z").join("")).join(""));
   const tree = d3.quadtree(tested, (p) => p.at[0], (p) => p.at[1]);
   svg.on("mousemove", (e) => {
     const t = d3.zoomTransform(svg.node()), [x, y] = t.invert(d3.pointer(e)), p = tree.find(x, y, 8 / t.k);
@@ -1166,7 +1235,7 @@ function drawParcels() {
     $("tip").style.left = e.pageX + 12 + "px"; $("tip").style.top = e.pageY + 12 + "px";
     $("tip").innerHTML = `<b>${esc(p.id)}</b><br>${p.ok ? "Passes" : "Doesn't pass"}: ${esc(p.why)}<br>Lot ${fmt(p.lot)} sq ft · ${esc(p.zoning)}`;
   }).on("mouseleave", () => ($("tip").style.display = "none"));
-  $("parcelLegend").innerHTML = `<span class="dot pass"></span> passes (${fmt(tested.filter((p) => p.ok).length)}) &nbsp; <span class="dot fail"></span> doesn't pass (${fmt(tested.filter((p) => !p.ok).length)}). Hover over a dot for the address and reason. Scroll to zoom.`;
+  $("parcelLegend").innerHTML = `<span class="dot pass"></span> passes (${fmt(tested.filter((p) => p.ok).length)}) &nbsp; <span class="dot fail"></span> doesn't pass (${fmt(tested.filter((p) => !p.ok).length)}). Hover for the address and reason. Scroll to zoom.${tested.some((p) => p.shape?.length) ? " Each shape is a building. A dot means we found no building for that lot." : ""}`;
 }
 
 // Upload: the same test on the user's own lots. The file is read in the browser and never sent anywhere.
@@ -1356,8 +1425,10 @@ const TOUR = [
   { on: ".pick", text: "Pick a state, county or city", more: "Homes, people, incomes and rents are pulled live from the American Community Survey (ACS), a Census survey. Add your free Census key first." },
   { on: ".scenarios", text: "Choose a policy scenario", more: "Hover over a name, or tap its i, for the official description." },
   { on: "#step5", text: "Change the assumptions", more: "Type your own numbers in the blue boxes, or tick a choice that sets them for you. Yellow notes come from data, such as the ACS." },
-  { on: "#results", text: "Read the result", more: "The place is named at the top. You get the change per year, then every year from 2024 to 2028." },
-  { on: "#maps", text: "Click a county on the map", more: "It opens the census tracts inside that county. Each scenario shows its own maps." },
+  { on: "#results", text: "Read the result", more: "The place is named at the top. You get the change per year, then every year from 2024 to 2028.",
+    empty: { text: "Your results will appear here", more: "Add your Census key and pick a place first. You'll see the change per year, then every year from 2024 to 2028." } },
+  { on: "#maps", text: "Click a county on the map", more: "It opens the census tracts inside that county. Each scenario shows its own maps.",
+    empty: { text: "Your map will appear here", more: "This is a blank map of Pennsylvania. Once you add your Census key, each county is colored by its result, and you can click one to see its census tracts." } },
 ];
 let tourStep = -1, tourReturn = null;
 function showTour(step) {
@@ -1367,7 +1438,7 @@ function showTour(step) {
   $("spot").hidden = $("bubble").hidden = step < 1;
   if (step === 0) $("tourStart").focus();
   if (step > 0) {
-    const t = TOUR[step - 1];
+    const part = TOUR[step - 1], t = !data && part.empty ? { ...part, ...part.empty } : part;   // before a key is added there is nothing to show yet
     document.querySelector(t.on).scrollIntoView({ block: "center" });
     $("bubbleText").textContent = t.text;
     $("bubbleMore").textContent = t.more;
@@ -1401,6 +1472,17 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && tourStep >= 0) en
 addEventListener("resize", placeTour);
 addEventListener("scroll", placeTour, { passive: true });
 
+// Before a key is added: a blank county map, so the page and the tutorial have something to show
+async function drawPreview() {
+  topo ||= await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json");
+  if (Object.keys(countyData).length) return;             // the real map got there first
+  const fc = { type: "FeatureCollection", features: topojson.feature(topo, topo.objects.counties).features.filter((f) => f.id.startsWith("42")) };
+  const path = d3.geoPath(d3.geoMercator().fitExtent([[20, 20], [780, 480]], fc));
+  $("maps").innerHTML = `<div class="preview"><svg viewBox="0 0 800 500" role="img" aria-label="Blank map of Pennsylvania's counties">${fc.features.map((f) => `<path d="${path(f)}"></path>`).join("")}</svg>
+    <p>Add your Census key to color this map</p></div>`;
+  placeTour();
+}
+
 // Start once there's a key (remembered in this browser only, never in the code)
 function start() {
   const k = $("key").value.trim();
@@ -1413,6 +1495,7 @@ try { $("key").value = localStorage.getItem("censusKey") || ""; } catch {}
 buildAssumptions();
 showPolicies();
 showAssumptions();
+drawPreview().catch(() => {});
 start();
 let seen = false;
 try { seen = localStorage.getItem("ddTutorialSeen"); } catch {}

@@ -19,8 +19,15 @@ test("permit values: all states plus DC and the US, in a sensible range", () => 
   for (const k of [...states, "US"]) assert.ok(bps[k] > 30000 && bps[k] < 1000000, `${k}: ${bps[k]}`);
 });
 
+test("single-family permit values: all states plus DC and the US, in a sensible range", () => {
+  const { source, ...bps } = readJson("data/bps_single_family.json");
+  assert.equal(Object.keys(bps).filter((k) => /^\d\d$/.test(k)).length, 51);
+  for (const [k, v] of Object.entries(bps)) assert.ok(v >= 50000 && v < 6000000, `${k}: ${v}`);
+});
+
 test("FRED file covers 2021 to 2025", () => {
-  const { costIndex } = readJson("data/fred.json");
+  const { costIndex, helocRate } = readJson("data/fred.json");
+  assert.ok(helocRate.value > 1 && helocRate.value < 20);
   for (const y of [2021, 2022, 2023, 2024, 2025]) assert.ok(costIndex[y] > 50, `${y} missing`);
 });
 

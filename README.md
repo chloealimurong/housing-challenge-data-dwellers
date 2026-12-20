@@ -83,6 +83,8 @@ GitHub runs the same tests on every push.
 | `R/bps_single_family.R` | Makes the single-family permit file |
 | `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
 | `tests/`, `scripts/test.sh` | Automated tests |
+| `examples/fake_lots_pittsburgh.csv` | 40 made-up lots for trying the ADU upload |
+| `docs/data-dwellers-sbom.spdx.json` | Software Bill of Materials (SBOM): the libraries the page uses |
 | `package.json` | Lists the libraries the page loads, so GitHub can track them |
 | `docs/MODEL_AND_ASSUMPTIONS.md` | How the model works, its assumptions and limits |
 | `docs/POLICY_SCENARIO_COMPARISON.md` | How the policies compare in Pennsylvania |

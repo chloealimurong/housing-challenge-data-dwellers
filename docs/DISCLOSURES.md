@@ -21,7 +21,7 @@ All are free. Only the Census API needs a key, which is also free.
 | [Census Data API](https://www.census.gov/data/developers.html) | Homes, population, rents, incomes, home values | [Free key](https://api.census.gov/data/key_signup.html) | The tool can't run |
 | [National Transit Map](https://geodata.bts.gov/datasets/national-transit-map-stops/explore), US DOT | Transit stops | No | The transit scenario can't run |
 | [TIGERweb](https://tigerweb.geo.census.gov/), Census | Census tract shapes | No | Tract maps don't load |
-| [OpenDataPhilly](https://opendataphilly.org/), City of Philadelphia | The Philadelphia lot check | No | The lot check doesn't run |
+| [OpenDataPhilly](https://opendataphilly.org/), City of Philadelphia | The Philadelphia lot check and building footprints | No | The lot check doesn't run |
 | [jsDelivr](https://www.jsdelivr.com/) | D3, TopoJSON and county shapes | No | The page doesn't work |
 | [Google Fonts](https://fonts.google.com/) | The Mallanna font | No | A standard font is used |
 | [GitHub Pages](https://pages.github.com/) | Hosts the live tool | No | Run it on your own computer instead |

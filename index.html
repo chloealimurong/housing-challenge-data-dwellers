@@ -85,7 +85,10 @@
     #parcelMap path { vector-effect: non-scaling-stroke; }
     #parcelMap .tract { fill: #fafaf7; stroke: #ccc; stroke-width: 1; }
     #parcelMap .lots { fill: none; stroke-width: 3; stroke-linecap: round; }
-    #parcelMap .fail { stroke: #b3b5a4; } #parcelMap .pass { stroke: #225ea8; }
+    #parcelMap .lots.fail { stroke: #b3b5a4; } #parcelMap .lots.pass { stroke: #225ea8; }
+    #parcelMap .building { fill-rule: evenodd; stroke: none; } #parcelMap .building.fail { fill: #b3b5a4; } #parcelMap .building.pass { fill: #225ea8; }
+    .preview { position: relative; width: 100%; max-width: 640px; margin: 0 auto; } .preview svg { width: 100%; display: block; background: white; border-radius: 10px; }
+    .preview path { fill: var(--c1); stroke: var(--c5); stroke-width: 1; } .preview p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 22px; color: var(--c9); text-align: center; }
     .dot.pass { background: #225ea8; } .dot.fail { background: #b3b5a4; }
     /* Tutorial */
     .tour { position: fixed; inset: 0; z-index: 20; background: rgba(8,29,88,.88); color: #fff; display: flex; flex-direction: column;
@@ -242,8 +245,10 @@
         <option value="major">Major stops: rail, subway, light rail and trolley</option>
         <option value="all">All stops, including bus</option>
       </select>
-      <button id="todExample" class="run">City example: Philadelphia</button>
       <div id="stopCounts" class="datanote"></div>
+      <h4 id="cityTitle"></h4>
+      <div class="scroll"><table id="cityTable"></table></div>
+      <p class="note">Click a city to see the census tracts and stops in its county. City limits can cross county lines, so a city and its county can have different totals.</p>
       <h4 id="topTitle"></h4>
       <div class="scroll"><table id="topAreas"></table></div>
       <p class="note">Stops come from the US DOT <a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore" target="_blank">National Transit Map</a>. Stops within about 200 meters count as one place. The maps below show the same areas. Click a county to see its census tracts and stops.</p>
@@ -305,7 +310,7 @@
         <tr><td>ADU loan rate</td><td><a href="https://fred.stlouisfed.org/series/BRMHELOC01">Bankrate home equity line rate, from FRED</a></td><td>Saved file, data/fred.json</td></tr>
         <tr><td>Construction price changes</td><td><a href="https://fred.stlouisfed.org/">FRED, St. Louis Fed</a></td><td>Saved file, data/fred.json</td></tr>
         <tr><td>Development fees and the 50% cut</td><td>The challenge brief</td><td>Typed in step 5</td></tr>
-        <tr><td>Philadelphia lots</td><td><a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history">OpenDataPhilly</a>, Office of Property Assessment</td><td>Live from the city</td></tr>
+        <tr><td>Philadelphia lots</td><td><a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history">OpenDataPhilly</a>, Office of Property Assessment, and the city's <a href="https://opendataphilly.org/datasets/building-footprints/">building footprints</a></td><td>Live from the city</td></tr>
         <tr><td>Transit stops</td><td><a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore">National Transit Map Stops</a>, US DOT</td><td>Live from the map service</td></tr>
         <tr><td>Rural and urban counties</td><td>2020 Decennial Census</td><td>Live from the Census API</td></tr>
         <tr><td>Everything in a blue box</td><td>Our team's starting values, or yours</td><td>Typed in step 5</td></tr>

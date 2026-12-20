@@ -2,15 +2,11 @@
 // Run with:  bash scripts/test.sh
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadTool } = require("./load.js");
+const { loadTool, read } = require("./load.js");
 
 const near = (got, want, within) => assert.ok(Math.abs(got - want) <= within, `got ${got}, expected ${want} ± ${within}`);
 // Pennsylvania with people growing 10% over five years
-const growing = (t) => t.run(`place.pop = 1100000; place.built2020 = 16000; popThen = { "42": 1000000 };`);
-
-test("ACS 'built 2020 or later' covers 1.6 years on average", () => {
-  near(loadTool().run("ACS_NEW_YEARS"), 1.6, 1e-9);
-});
+const growing = (t) => t.run(`place.pop = 1100000; place.units = 550000; popThen = { "42": 1000000 };`);
 
 test("share of rents above a level splits the bracket evenly", () => {
   const t = loadTool();
@@ -35,9 +31,7 @@ test("every state belongs to exactly one Census region", () => {
 test("baseline: building follows population growth", () => {
   const t = loadTool(); growing(t);
   const rows = t.run("simulate(place)");
-  // 10,000 homes a year for 20,000 people a year = 0.5 homes per person added
-  near(t.run("population(place).ratio.perPerson"), 0.5, 1e-9);
-  const g = 1.1 ** 0.2 - 1;
+  const g = 1.1 ** 0.2 - 1;                                    // 0.5 homes per person
   near(rows[0].built, 0.5 * 1100000 * g, 0.001);
   near(rows.reduce((s, r) => s + r.built, 0), 0.5 * 1100000 * 0.1, 0.001);   // people grow another 10%
   assert.deepEqual(Array.from(rows, (r) => r.year), [2024, 2025, 2026, 2027, 2028]);
@@ -53,13 +47,27 @@ test("each year starts where the last one ended, and the parts add up", () => {
   near(t.run(`netOf(simulate(place, "adu"))`), rows.reduce((s, r) => s + r.net, 0), 1e-6);
 });
 
-test("baseline: zero growth means no new homes, and a shrinking place keeps its pace", () => {
+test("baseline: Pennsylvania", () => {
+  const rows = loadTool().run("simulate(place)");
+  // 12,986,518 people x (12,986,518 / 12,791,181 - 1) x (5,779,663 homes / 12,986,518 people)
+  near(rows.reduce((s, r) => s + r.built, 0), 5779663 * (12986518 / 12791181 - 1), 1);
+});
+
+test("baseline: no growth or a shrinking place means no new homes", () => {
   const t = loadTool(); growing(t);
   t.set("popGrowth", 0);
-  near(t.run("simulate(place)[0].built"), 0, 1e-6);
+  assert.equal(t.run("simulate(place)[0].built"), 0);
   t.set("popGrowth", "");
-  t.run(`popThen = { "42": 1200000, US: 300 }; usRow = { pop: 320, built2020: 8 }`);   // fewer people now than before
-  near(t.run("simulate(place)[0].built"), 10000, 0.001);
+  t.run(`popThen = { "42": 1200000 }`);                        // fewer people now than before
+  assert.equal(t.run("simulate(place)[0].built"), 0);
+  assert.ok(t.run("netOf(simulate(place))") < 0);              // homes are still lost
+});
+
+test("baseline: no population data gives no answer, until a growth rate is typed", () => {
+  const t = loadTool(); t.run("popThen = {}");
+  assert.ok(Number.isNaN(t.run("netOf(simulate(place))")));
+  t.set("popGrowth", 1);
+  near(t.run("simulate(place)[0].built"), 57796.63, 0.01);     // 1% more people, 1% more homes
 });
 
 test("typing a loss rate replaces the AHS rate", () => {
@@ -68,10 +76,32 @@ test("typing a loss rate replaces the AHS rate", () => {
   near(t.run("simulate(place)[0].lost"), 57796.63, 0.01);
 });
 
-test("ADU scenario on Pennsylvania data", () => {
+test("ADU cost comes from single-family permits", () => {
   const t = loadTool();
-  near(t.run("aduHomes(place)"), 1968, 2);                    // worked out separately in Python
+  assert.equal(t.run("aduCost(place).cost"), 300611);           // Pennsylvania, 2021-2025
+  assert.equal(t.run(`aduCost({ fips: "42101" }).source`), "this county");
+  assert.equal(t.run(`aduCost({ fips: "42023" }).cost`), 300611);  // Cameron County had no permits: state average
+  t.set("aduCost", 200000);
+  assert.equal(t.run("aduCost(place).cost"), 200000);
+});
+
+test("ADU scenario on Pennsylvania data", () => {
+  const t = loadTool(), l = t.run("aduLoan(place)");            // worked out separately in Python
+  near(l.need, 0.8 * 300611, 0.01);
+  near(l.payment, 1936, 1);
+  near(l.incomeNeeded, 51625, 5);
+  near(l.valueNeeded, 431767, 5);
+  near(t.run("aduHomes(place)"), 4397, 1);
   near(t.run("aduHomes(place, 0.04)"), 2 * t.run("aduHomes(place)"), 1e-6);
+});
+
+test("ADU loan: cash, rate and length", () => {
+  const t = loadTool(), homes = () => t.run("aduHomes(place)"), base = homes();
+  t.set("term", 30); assert.ok(homes() > base);                 // longer loan, smaller payment
+  t.set("term", 10); assert.ok(homes() < base); t.set("term", 20);
+  t.set("cash", 10); assert.ok(homes() < base);
+  t.set("cash", 100); assert.equal(t.run("aduShares(place)"), 1); t.set("cash", 20);
+  t.set("rate", 0); near(t.run("aduLoan(place).payment"), 0.8 * 300611 / 240, 0.01);
 });
 
 test("transit scenario: coverage formula and size", () => {
@@ -130,9 +160,10 @@ test("ready-made choices change the right numbers", () => {
 });
 
 // Three made-up counties: the same homes at different sizes
-const counties = (t) => t.run(`for (const [f, name, k] of [["42001", "Small", 0.01], ["42003", "Large", 0.2], ["42005", "Middle", 0.05]]) {
+const counties = (t) => t.run(`stateRow = { pop: place.pop };
+for (const [f, name, k] of [["42001", "Small", 0.01], ["42003", "Large", 0.2], ["42005", "Middle", 0.05]]) {
   countyData[f] = { ...place, fips: f, geoid: f, key: f, name };
-  for (const v of ["units", "built2020", "ownDet", "ownAtt", "sfDet", "sfAtt", "occupied", "renters"]) countyData[f][v] *= k;
+  for (const v of ["units", "pop", "ownDet", "ownAtt", "sfDet", "sfAtt", "occupied", "renters"]) countyData[f][v] *= k;
 }
 countyData["42005"].ownDet *= 10;                              // so it leads per 1,000 homes
 countyData["09001"] = { ...place, fips: "09001", geoid: "09001", key: "09001", name: "Another state" };`);
@@ -168,8 +199,9 @@ test("downloads: every row is complete and matches the page", () => {
 test("downloads: the assumptions file shows what was changed, and by whom", () => {
   const t = loadTool(); t.run("data = place");
   const find = (name) => t.run("assumptionRows()").find((a) => a.assumption === name);
-  assert.deepEqual([find("ADU size").value, find("ADU size").set_by], [600, "default"]);
+  assert.deepEqual([find("Share of the cost paid in cash").value, find("Share of the cost paid in cash").set_by], [20, "default"]);
   assert.equal(find("Hard costs per home").value, 139252);
+  assert.equal(find("Cost to build one ADU").value, 300611);
   t.set("uptake", 4); t.run(`activePolicies.add("aduPlans")`);
   const uptake = find("Able owners who build, 5 yrs");
   assert.equal(uptake.value, 6);                               // 4% typed x 1.5 from the ready-made choice
@@ -178,11 +210,26 @@ test("downloads: the assumptions file shows what was changed, and by whom", () =
 
 test("Connecticut: planning regions with no older population use the state's growth", () => {
   const t = loadTool();
-  t.run(`$("state").value = "09"; popThen = { "09": 3500000 }; stateRow = { pop: 3600000, built2020: 16000 };
-         region = { ...place, fips: "09120", geoid: "09120", key: "09120", pop: 325000, built2020: 1600 }; countyData = { "09120": region }`);
+  t.run(`$("state").value = "09"; popThen = { "09": 3500000 }; stateRow = { pop: 3600000 };
+         region = { ...place, fips: "09120", geoid: "09120", key: "09120", pop: 325000, units: 130000 }; countyData = { "09120": region }`);
   const p = t.run("population(region)");
   assert.equal(p.level.where, "this state");
   assert.equal(p.level.now, 3600000);
   near(p.growth, (3600000 / 3500000) ** 0.2 - 1, 1e-12);
-  near(t.run("simulate(region)[0].built"), 1000, 20);            // stays close to its own building pace
+  near(t.run("simulate(region)[0].built"), 130000 * p.growth, 1e-6);   // its own homes per person
+});
+test("made-up lots: the example file gives the answers we expect", () => {
+  const t = loadTool(), [, ...rows] = read("examples/fake_lots_pittsburgh.csv").trim().split("\n").map((l) => l.split(","));
+  const count = (rule) => { const c = { true: 0, false: 0, null: 0 };
+    rows.forEach(([, lot, footprint, stories, zoning, type]) => { t.context.lot = { lot: +lot, footprint: +footprint, stories: +stories, zoning, type }; c[t.run(`aduTest(lot, "${rule}", 600).ok`)]++; });
+    return c; };
+  assert.deepEqual(count("scenario"), {"true":29,"false":10,"null":1});
+  assert.deepEqual(count("today"), {"true":2,"false":37,"null":1});
+});
+
+test("cities use the same transit formula as counties", () => {
+  const t = loadTool();
+  t.run(`stopsByCounty = { "42101": { major: 100, all: 5000 } }; countyArea = { "42101": 350 };
+         town = { ...place, fips: "42101", geoid: "42101", sfDet: 60000, sfAtt: 40000 }; city = { lots: 100000, stops: { major: 100, all: 5000 }, area: 350 }`);
+  near(t.run("cityHomes(city)"), t.run("todHomes(town)"), 1e-9);
 });

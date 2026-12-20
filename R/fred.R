@@ -16,17 +16,13 @@ full <- names(which(table(cost$year) == 12))
 cost <- cost[cost$year %in% full & cost$year >= "2017", ]
 cost_index <- as.list(round(tapply(cost$value, cost$year, mean), 1))
 
-# Homes completed between the 2015 and 2017 American Housing Surveys (thousands)
-series <- c(Northeast = "COMPUNETNSA", Midwest = "COMPUMWTNSA", South = "COMPUSTNSA", West = "COMPUWTNSA")
-completions <- lapply(series, function(id) {
-  x <- fred(id)
-  round(sum(x$value[x$date >= as.Date("2015-07-01") & x$date <= as.Date("2017-06-01")]), 1)
-})
+# Average home equity line (HELOC) rate, for the ADU loan: the latest week
+heloc <- tail(fred("BRMHELOC01"), 1)
 
 write_json(list(
   source = paste("FRED, Federal Reserve Bank of St. Louis. Read", format(Sys.Date(), "%B %Y")),
   costSeries = "WPUIP231120 (inputs to multifamily residential construction, Dec 2014 = 100), yearly average",
   costIndex = cost_index,
-  completionSeries = "COMPUNETNSA, COMPUMWTNSA, COMPUSTNSA, COMPUWTNSA (thousands of homes, Jul 2015 - Jun 2017 total)",
-  completions = completions
+  helocSeries = "BRMHELOC01 (average home equity line of credit rate, percent). Copyright Bankrate, LLC.",
+  helocRate = list(date = format(heloc$date), value = heloc$value)
 ), "data/fred.json", auto_unbox = TRUE, pretty = TRUE)

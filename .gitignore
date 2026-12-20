@@ -37,8 +37,9 @@ data/*
 !data/sample/
 !data/README.md
 !data/DATA_SOURCES.md
-# The tool needs these two small files
+# The tool needs these small files
 !data/bps_hard_cost.json
+!data/bps_single_family.json
 !data/fred.json
 *.csv
 *.parquet
@@ -59,3 +60,4 @@ sbom.spdx.json
 # (Python, Node, Go, R, Rust, etc.)
 # ==============================================================================
 node_modules/
+!examples/fake_lots_pittsburgh.csv

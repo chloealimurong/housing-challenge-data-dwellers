@@ -1,9 +1,10 @@
 {
-  "source": "Census Bureau, ACS 5-year 2019-2023, Pennsylvania (tables B25001, B25034, B25076-78, B25081, B25032, B25024, B25118, B25056). Public domain.",
+  "source": "Census Bureau, ACS 5-year 2019-2023, Pennsylvania (tables B25001, B01003, B25076-78, B25081, B25032, B25024, B25118, B25056). popThen is the 2014-2018 population. Public domain.",
   "fips": "42",
   "name": "Pennsylvania",
   "units": 5779663,
-  "built2020": 33803,
+  "pop": 12986518,
+  "popThen": 12791181,
   "p25": 144300,
   "p50": 240500,
   "p75": 378600,

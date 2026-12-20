@@ -1,7 +1,0 @@
-{
-  "source": "FRED, Federal Reserve Bank of St. Louis. Read December 2026.",
-  "costSeries": "WPUIP231120 (inputs to multifamily residential construction, Dec 2014 = 100), yearly average",
-  "costIndex": { "2017": 103.9, "2018": 110.1, "2019": 111.0, "2020": 114.7, "2021": 136.1, "2022": 151.9, "2023": 147.9, "2024": 150.8, "2025": 154.4 },
-  "helocSeries": "BRMHELOC01 (average home equity line of credit rate, percent). Copyright Bankrate, LLC.",
-  "helocRate": { "date": "2026-11-11", "value": 7.49 }
-}
