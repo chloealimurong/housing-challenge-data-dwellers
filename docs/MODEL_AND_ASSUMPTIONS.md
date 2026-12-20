@@ -222,6 +222,8 @@ We apply it only to the rented share of new homes, because the test is about ren
 
 **County rankings** run the same steps on each county and sort the results, by number of homes or per 1,000 homes today. "Added by policy" is the five-year total before losses. Counties are worked out one at a time, so they may not add up exactly to the state result. Counties with missing data are left out, and ties share a rank.
 
+**The national map** runs the same steps on each state and DC, with each state's own population growth, regional loss rate, permit values, rents and incomes. The baseline shows net new homes. A policy shows the homes it adds before losses. Numbers typed in step 5 apply to every state. For transit, it adds up each state's counties and counts rail stops only, because there are too many bus stops to load for the whole country.
+
 # Limitations and Known Edge Cases
 
 - **The policy scenarios are not validated.** Only the baseline is checked against real results (2014–2018 prediction against the 2019–2023 count).

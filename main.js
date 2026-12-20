@@ -262,6 +262,7 @@ async function loadStates() {
   $("state").innerHTML = rows.map(([name, fips]) => `<option value="${fips}">${name}</option>`).join("");
   $("state").value = "42"; // Pennsylvania
   await loadCounties();
+  loadNation().catch(() => ($("nationNote").textContent = "The national numbers didn't load. Refresh the page to try again."));
 }
 
 async function loadCounties() {
@@ -288,7 +289,7 @@ async function loadCountyData() {
 }
 
 // Population in the 2014-2018 ACS, to measure growth. Keys: state, state+county, state+county+town
-let popThen = {}, stateRow = null;
+let popThen = {}, popThenStates = {}, stateRow = null;
 async function loadPopulation() {
   const st = $("state").value, now = [VARS.pop];
   const [stOld, stNow, coOld] = await Promise.all([
@@ -377,7 +378,7 @@ const lossRate = (d) => ($("lossMethod").value === "own" ? num("lossRate") : net
 const homesPerPerson = (d) => d.units / d.pop;
 function population(d) {
   // The place's own growth, or the next area up if the older ACS has no match (a tract uses its county's)
-  const level = [[d, popThen[d.key], "here"], [countyData[d.fips], popThen[d.fips], "this county"],
+  const level = [[d, popThen[d.key] ?? popThenStates[d.key], "here"], [countyData[d.fips], popThen[d.fips], "this county"],
                  [stateRow, popThen[d.fips.slice(0, 2)], "this state"]].find(([r, then]) => r && r.pop > 0 && then > 0);
   if (!level) return null;                                          // not loaded yet
   const [r, then, where] = level;
@@ -463,6 +464,8 @@ function nearStops(stops, area) {
 }
 const cityHomes = (c) => c.lots * nearStops(c.stops, c.area) * num("todExtra") * num("todRedev");
 function todHomes(d, redev = num("todRedev")) {
+  if (d.national)                                              // a state on the national map: add up its counties' rail stops
+    return d.parts ? d.parts.reduce((s, c) => s + c.lots * nearStops(c.stops, c.area), 0) * num("todExtra") * redev : NaN;
   let cov;
   if (d.geoid.length === 11) cov = todCoverage(d.geoid);      // a tract
   else if (d.fips.length === 5) cov = todCoverage(d.fips);    // county or a town in it
@@ -773,6 +776,7 @@ function render() {
   $("todStops").hidden = scenario !== "tod";
   if (scenario === "adu") showParcels();
   if (scenario === "tod") showStops();
+  drawNation();
 }
 
 // ---------- transit-oriented density: stop counts and the areas with the most room ----------
@@ -800,6 +804,115 @@ function showStops() {
     cities.map((c) => `<tr><td>${c.county ? `<button type="button" class="link" data-city="${c.county.slice(2)}">${c.name}</button>` : c.name}</td><td>${fmt(c.pop)}</td><td>${fmt(c.stops[stopSet()])}</td>
       <td>${Math.round(nearStops(c.stops, c.area) * 100)}%</td><td>${fmt(c.lots)}</td><td><b>${fmt(cityHomes(c))}</b></td></tr>`).join("");
   $("topTitle").textContent = `Where density could go: top ${tracts ? "census tracts" : "counties"} in ${where}`;
+}
+
+// ---------- national map: every state, for each scenario ----------
+let nation = null, nationShapes = [], nationStops = "";       // nationStops: "", "loading", "done" or "failed"
+async function loadNation() {
+  if (nation) return;
+  $("nationNote").textContent = "Loading every state\u2026";
+  topo ||= await d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json");
+  const [now, then] = await Promise.all([acsTable(ACS_VARS, "state:*"), acsTable([VARS.pop], "state:*", "", API_OLD)]);
+  const real = new Set(Object.values(REGIONS).join(" ").split(" "));                  // 50 states and DC
+  then.forEach((r) => (popThenStates[r.state] = +r[VARS.pop]));
+  nation = Object.fromEntries(now.map(parseRow).filter((d) => real.has(d.fips)).map((d) => [d.fips, { ...d, national: true }]));
+  nationShapes = topojson.feature(topo, topo.objects.states).features.filter((f) => real.has(f.id));
+  drawNation();
+}
+// Rail stops for the whole country, counted by county the same way as for one state. Plain bus stops (type 3) are left out: there are too many to load.
+async function loadNationStops() {
+  nationStops = "loading"; drawNation();
+  try {
+    const ask = async (more) => {
+      const j = await (await fetch(`${NTM}?${new URLSearchParams({ where: "stop_type<>'3'", f: "json", ...more })}`)).json();
+      if (j.error) throw new Error(j.error.message);
+      return j;
+    };
+    const [{ count }, lots, ct] = await Promise.all([ask({ returnCountOnly: true }), acsTable([VARS.sfDet, VARS.sfAtt], "county:*"), censusShapes(CT_REGIONS, "STATE='09'")]);
+    const cells = new Map(), pages = d3.range(0, count, 2000), cell = (v) => Math.floor(v * 2);      // half-degree squares, so each county checks only nearby stops
+    for (let i = 0; i < pages.length; i += 6)
+      for (const page of await Promise.all(pages.slice(i, i + 6).map((resultOffset) => ask({ outFields: "stop_type", returnGeometry: true, outSR: 4326, resultOffset, resultRecordCount: 2000 }))))
+        for (const f of page.features) {
+          if (!f.geometry || !isMajor(f.attributes?.stop_type || "")) continue;
+          const { x, y } = f.geometry, k = `${cell(x)},${cell(y)}`;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push([x, y, f.attributes.stop_type]);
+        }
+    const shapes = topojson.feature(topo, topo.objects.counties).features.filter((f) => !f.id.startsWith("09")).concat(ct);
+    const homes = Object.fromEntries(lots.map((r) => [r.state + r.county, (clean(r[VARS.sfDet]) || 0) + (clean(r[VARS.sfAtt]) || 0)])), parts = {};
+    for (const f of shapes) {
+      const [[w, s], [e, n]] = d3.geoBounds(f), near = [];
+      for (let i = cell(w); i <= cell(e); i++) for (let j = cell(s); j <= cell(n); j++) near.push(...(cells.get(`${i},${j}`) || []));
+      const inside = near.length ? stopsInside(f, near) : [];
+      if (!inside.length || !homes[f.id]) continue;
+      const places = stopPlaces(inside);
+      (parts[f.id.slice(0, 2)] ||= []).push({ lots: homes[f.id], stops: { major: places, all: places }, area: d3.geoArea(f) * 6371 ** 2 });
+    }
+    for (const d of Object.values(nation)) d.parts = parts[d.fips] || [];
+    nationStops = "done";
+  } catch { nationStops = "failed"; }
+  drawNation();
+}
+// Baseline: net new homes. A policy: the homes it adds. Both over 5 years.
+function nationValue(d, scn, rate) {
+  const homes = scn === "baseline" ? netOf(simulate(d)) : policyHomes(simulate(d, scn));
+  return rate ? homes / d.units * 1000 : homes;
+}
+function drawNation() {
+  if (!nation) return;
+  const scn = $("nationScenario").value, rate = $("nationBy").value === "rate", states = Object.values(nation);
+  if (scn === "tod" && !nationStops) return void loadNationStops();
+  const val = (id) => (nation[id] ? nationValue(nation[id], scn, rate) : NaN), show = (x) => (!rate ? fmt(x) : x === 0 ? "0" : x.toFixed(Math.abs(x) < 1 ? 2 : 1));
+  const values = states.map((d) => val(d.fips)).filter(Number.isFinite), { color, breaks } = colorScale(values);
+  const what = scn === "baseline" ? "Net new homes" : "Homes added", title = `${SCENARIOS[scn].name}: ${what.toLowerCase()} over 5 years${rate ? ", per 1,000 homes today" : ""}`;
+  const panel = d3.select("#nationMap"), svg = panel.select("svg").attr("viewBox", "0 0 800 500").attr("role", "img").attr("aria-label", title);
+  panel.select("h4").text(title);
+  const path = d3.geoPath(d3.geoAlbersUsa().fitExtent([[10, 10], [790, 490]], { type: "FeatureCollection", features: nationShapes }));
+  svg.selectAll("path.area").data(nationShapes, (f) => f.id).join("path").attr("class", "area").attr("d", path)
+    .attr("fill", (f) => (Number.isFinite(val(f.id)) ? color(val(f.id)) : "#eee")).attr("stroke", "white").attr("stroke-width", 1)
+    .on("mousemove", (e, f) => {
+      const x = val(f.id);
+      $("tip").style.display = "block"; $("tip").style.left = e.pageX + 12 + "px"; $("tip").style.top = e.pageY + 12 + "px";
+      $("tip").innerHTML = `<b>${f.properties.name}</b><br>${Number.isFinite(x) ? `${what}: ${show(x)}` : "no data yet"}`;
+    }).on("mouseleave", () => ($("tip").style.display = "none"))
+    .on("click", (e, f) => openState(f.id));
+  // The number on each state that has room for it
+  const short = (x) => (rate ? show(x) : (x < 0 ? "\u2212" : "") + (Math.abs(x) < 1000 ? fmt(Math.abs(x)) : d3.format(Math.abs(x) < 10000 ? ".2~s" : ".3~s")(Math.abs(x))));
+  const shift = { "12": [14, 4], "22": [-9, -4], "26": [10, 14], "54": [-4, 3], "02": [4, 0] };   // where the middle of the state isn't a good spot
+  const spot = (f) => path.centroid(f).map((v, i) => (v + (shift[f.id]?.[i] || 0)).toFixed(1));
+  const dark = (c) => d3.lab(c).l < 60;
+  svg.selectAll("text").data(nationShapes.filter((f) => Number.isFinite(val(f.id)) && path.area(f) > 1100), (f) => f.id).join("text")
+    .attr("transform", (f) => `translate(${spot(f)})`).attr("text-anchor", "middle").attr("dy", "0.35em").attr("font-size", 12).attr("font-family", "Mallanna, sans-serif")
+    .attr("pointer-events", "none").attr("fill", (f) => (dark(color(val(f.id))) ? "#fff" : "#081d58")).text((f) => short(val(f.id)));
+  const total = d3.sum(values.length && rate ? states : [], (d) => nationValue(d, scn, false)), homes = d3.sum(states, (d) => d.units);
+  $("nationNote").textContent = scn === "tod" && nationStops === "loading" ? "Loading every rail stop in the country. This can take a minute\u2026"
+    : scn === "tod" && nationStops === "failed" ? "The national transit stops didn't load. Pick another scenario, then this one again to retry."
+    : `All states and DC: ${rate ? (total / homes * 1000).toFixed(1) + " per 1,000 homes" : fmt(d3.sum(values)) + " homes"}. Uses the step 5 numbers, so a rate or cost you type applies to every state.` +
+      (scn === "tod" ? " Rail stops only, even if you count bus stops above." : "") + (scn === "baseline" && Math.min(...values) < 0 ? " A minus sign means more homes are lost than built." : "");
+  const key = values.length ? breaks.map((b, i) => [PAL[i], show(b)]) : [];
+  panel.select(".legend").html(key.map(([c, label]) => `<span class="key-item"><span class="swatch" style="background:${c}"></span>${label}</span>`).join(" "));
+  mapLegends.nation = { note: "", dots: false, items: key };
+  $("nationSave").hidden = !values.length;
+  $("nationSave").onclick = () => saveMap(panel.node(), "nation", { title, subtitle: "States and DC" });
+  // Every state and scenario, largest first for the scenario on the map
+  const cols = Object.keys(SCENARIOS), cellText = (d, s) => { const x = nationValue(d, s, rate); return Number.isFinite(x) ? show(x) : s === "tod" && !nationStops ? "pick it above" : "\u2013"; };
+  const rank = (d) => { const x = nationValue(d, scn, rate); return Number.isFinite(x) ? x : -Infinity; };
+  $("nationTable").innerHTML = `<tr><th>State</th><th>Homes today</th>${cols.map((s) => `<th>${s === "baseline" ? "Baseline, net new homes" : SCENARIOS[s].name + ", homes added"}</th>`).join("")}</tr>` +
+    [...states].sort((a, b) => rank(b) - rank(a)).map((d) => `<tr class="${d.fips === $("state").value ? "on" : ""}"><td><button type="button" class="link" data-st="${d.fips}">${d.name}</button></td><td>${fmt(d.units)}</td>
+      ${cols.map((s) => `<td>${s === scn ? "<b>" : ""}${cellText(d, s)}${s === scn ? "</b>" : ""}</td>`).join("")}</tr>`).join("");
+}
+function openState(st) {
+  $("state").value = st;
+  loadCounties().catch((e) => ($("status").textContent = e.message));
+  $("results").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("nationScenario").addEventListener("change", () => { if (nationStops === "failed") nationStops = ""; drawNation(); });
+$("nationBy").addEventListener("change", drawNation);
+$("nationTable").addEventListener("click", (e) => { if (e.target.dataset.st) openState(e.target.dataset.st); });
+$("nationGet").addEventListener("click", () => nation && saveCsv("data-dwellers-all-states.csv", d3.csvFormat(nationRows())));
+function nationRows() {
+  return Object.values(nation).sort((a, b) => a.fips.localeCompare(b.fips)).map((d) => ({ state: d.name, fips: d.fips, homes_today: round(d.units), population: round(d.pop),
+    baseline_net_new: round(nationValue(d, "baseline")), adu_added: round(nationValue(d, "adu")), transit_added_rail_only: round(nationValue(d, "tod")), fee_cut_added: round(nationValue(d, "fees")) }));
 }
 
 // ---------- backtest: rural vs urban counties ----------
@@ -967,16 +1080,22 @@ async function drawMap() {
   if (checked) drawLayer(d3.select("#errorMap"), "error", { features: counties, lookup: countyData, tracts: false });
 }
 
+// Nine colors with about the same number of areas in each. breaks = the number each color starts at.
+// Where many areas are exactly 0 (no rail stops, for one), 0 gets the lightest color and the rest share the others.
+function colorScale(values, splitZero = true) {
+  const above = values.filter((x) => x > 0), zeros = splitZero && above.length < values.length && Math.min(...values) === 0;
+  const scale = d3.scaleQuantile().domain(zeros ? above : values).range(zeros ? PAL.slice(1) : PAL);
+  return { color: (x) => (zeros && x === 0 ? PAL[0] : scale(x)),
+           breaks: zeros ? [0, ...(above.length ? [d3.min(above), ...scale.quantiles()] : [])] : [d3.min(values), ...scale.quantiles()] };
+}
+
 // One map: title, shapes and legend
 function drawLayer(panel, layerKey, { features, lookup, tracts }) {
   const layer = LAYERS[layerKey];
   const val = (f) => lookup[f.id] && layer.value(lookup[f.id]);
   const shade = (x) => (layer.abs ? Math.abs(x) : x);
   const values = features.map(val).filter(Number.isFinite);
-  // Where many areas are exactly 0 (no rail stops, for one), 0 gets the lightest color and the rest share the others
-  const shades = values.map(shade), above = shades.filter((x) => x > 0), zeros = !layer.abs && above.length < shades.length && Math.min(...shades) === 0;
-  const scale = d3.scaleQuantile().domain(zeros ? above : shades).range(zeros ? PAL.slice(1) : PAL);
-  const color = (x) => (zeros && x === 0 ? PAL[0] : scale(x));
+  const { color, breaks } = colorScale(values.map(shade), !layer.abs);
   panel.select("h4").text(layer.title);
 
   const svg = panel.select("svg").attr("viewBox", "0 0 800 500").attr("role", "img").attr("aria-label", layer.title);
@@ -1007,7 +1126,6 @@ function drawLayer(panel, layerKey, { features, lookup, tracts }) {
 
   // Legend: one swatch per color with the range it covers
   const lf = layer.abs ? (x) => (x * 100).toFixed(2) + " pts" : layer.fmt;
-  const breaks = zeros ? [0, ...(above.length ? [d3.min(above), ...scale.quantiles()] : [])] : [d3.min(shades), ...scale.quantiles()];
   const key = breaks.map((b, i) => [PAL[i], lf(b)]);
   mapLegends[layerKey] = !values.length ? null : { note: layer.abs ? "Color shows the size of the error." : tracts ? "Tract estimates have wide margins of error." : "",
     dots: dots.length > 0, items: key };
@@ -1409,7 +1527,7 @@ function assumptionRows() {
 }
 
 // The map as it looks on screen, with its title, legend and sources
-async function saveMap(panel, layerKey) {
+async function saveMap(panel, layerKey, nation = null) {       // nation: { title, subtitle } for the national map
   const W = 800, M = 24, legend = mapLegends[layerKey];
   const svg = panel.querySelector("svg").cloneNode(true);
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", W * 2); svg.setAttribute("height", 1000);
@@ -1424,8 +1542,8 @@ async function saveMap(panel, layerKey) {
   c.scale(2, 2); c.fillStyle = "#fff"; c.fillRect(0, 0, total, 705);
   const write = (t, x, y, size, color = "#081d58") => { c.font = `${size}px Mallanna, sans-serif`; c.fillStyle = color; c.fillText(t, x, y, total - M - x); };
   const state = $("state").selectedOptions[0]?.textContent || "", tracts = tractFeatures.length > 0 && layerKey !== "error";
-  write(LAYERS[layerKey].title, M, 40, 25);
-  write(tracts ? `Census tracts in ${countyData[$("state").value + $("county").value]?.name}, ${state}` : `Counties in ${state}`, M, 64, 17, "#555");
+  write(nation?.title || LAYERS[layerKey].title, M, 40, 25);
+  write(nation ? nation.subtitle : tracts ? `Census tracts in ${countyData[$("state").value + $("county").value]?.name}, ${state}` : `Counties in ${state}`, M, 64, 17, "#555");
   c.drawImage(img, M, 78, W, 500);
   const step = W / 9;
   legend.items.forEach(([color, label], i) => {
@@ -1435,7 +1553,7 @@ async function saveMap(panel, layerKey) {
   if (legend.dots) { c.fillStyle = "#d1495b"; c.beginPath(); c.arc(M + 5, 649, 4, 0, 7); c.fill(); }
   write([legend.dots ? "Transit stop." : "", "Each color starts at the number below it. Gray means no data.", legend.note].filter(Boolean).join(" "), M + (legend.dots ? 14 : 0), 654, 15, "#555");
   write("Data Dwellers Scenario Tool. " + SOURCES, M, 684, 13, "#555");
-  canvas.toBlob((blob) => save(fileName(`${slug(layerKey === "pop" ? "population" : layerKey)}-map`, "png", tracts ? `${countyData[$("state").value + $("county").value]?.name} ${state}` : state), blob), "image/png");
+  canvas.toBlob((blob) => save(fileName(`${slug(layerKey === "pop" ? "population" : layerKey)}-map`, "png", nation ? "us" : tracts ? `${countyData[$("state").value + $("county").value]?.name} ${state}` : state), blob), "image/png");
 }
 
 // A short report for the browser's print window, where the user picks "Save as PDF"

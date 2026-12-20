@@ -233,3 +233,16 @@ test("cities use the same transit formula as counties", () => {
          town = { ...place, fips: "42101", geoid: "42101", sfDet: 60000, sfAtt: 40000 }; city = { lots: 100000, stops: { major: 100, all: 5000 }, area: 350 }`);
   near(t.run("cityHomes(city)"), t.run("todHomes(town)"), 1e-9);
 });
+
+test("national map: a state gives the same answer as it does on its own", () => {
+  const t = loadTool();
+  t.run(`nation = { "42": { ...place, national: true, parts: null } }`);
+  assert.equal(t.run(`nationValue(nation["42"], "baseline")`), t.run("netOf(simulate(place))"));
+  near(t.run(`nationValue(nation["42"], "adu")`), t.run("aduHomes(place)"), 1e-6);
+  assert.ok(Number.isNaN(t.run(`nationValue(nation["42"], "tod")`)));      // rail stops not loaded
+  // two counties, worked out one at a time
+  t.run(`nation["42"].parts = [{ lots: 100000, stops: { major: 100, all: 100 }, area: 350 }, { lots: 50000, stops: { major: 10, all: 10 }, area: 1000 }]`);
+  const share = (n, area) => 1 - Math.exp(-n * Math.PI * 0.8045 ** 2 / area);
+  near(t.run(`nationValue(nation["42"], "tod")`), (100000 * share(100, 350) + 50000 * share(10, 1000)) * 2 * 0.01, 1e-6);
+  near(t.run(`nationValue(nation["42"], "adu", true)`), t.run("aduHomes(place) / place.units * 1000"), 1e-9);
+});

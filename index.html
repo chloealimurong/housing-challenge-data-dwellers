@@ -112,7 +112,8 @@
     .panel { min-width: 0; }
     .map { width: 100%; height: auto; background: white; border-radius: 10px; cursor: grab; touch-action: none; }
     .map path { cursor: pointer; vector-effect: non-scaling-stroke; }
-    .map.still, .map.still path { cursor: default; }
+    .map.still, .map.still path { cursor: default; } .map.nation { cursor: default; touch-action: auto; }
+    #nationMap .legend:empty, #nationMap h4:empty { display: none; } #nationTable { min-width: 820px; } #nationTable tr.on { background: var(--c3); } #nationTable .link { padding: 0; text-align: left; }
     .key-item { display: inline-block; white-space: nowrap; }
     .legend { margin: 4px 0 12px; line-height: 2; }
     @media (min-width: 800px) { #maps.two { grid-template-columns: 1fr 1fr; } #errorMap { max-width: 640px; } }
@@ -288,7 +289,31 @@
     <p class="note">Each row changes one number by 25% and leaves the rest alone. Largest effect first.</p>
     <table id="sensitivity"></table>
 
-    <h3>How well does the baseline work? Rural vs. urban counties</h3>
+    <h3>How well does the baseline work?</h3>
+    <h4>The whole country, state by state</h4>
+    <div class="pick">
+      <div><label for="nationScenario">Scenario</label><select id="nationScenario">
+        <option value="baseline">Baseline</option>
+        <option value="adu">Accessory Dwelling Units (ADUs)</option>
+        <option value="tod">Transit-Oriented Density</option>
+        <option value="fees">Development Fee Reduction</option>
+      </select></div>
+      <div><label for="nationBy">Show</label><select id="nationBy">
+        <option value="homes">Number of homes</option>
+        <option value="rate">Homes per 1,000 homes today</option>
+      </select></div>
+    </div>
+    <div id="nationMap" class="panel"><h4></h4><svg class="map nation"></svg><div class="legend note"></div></div>
+    <p id="nationNote" class="note" role="status">Add your Census key to see every state.</p>
+    <p class="note">Hover over a state for its number, or click it to open it.
+      <button id="nationSave" type="button" class="link" hidden>Save this map as an image</button>
+      <button id="nationGet" type="button" class="link">Download all states (CSV)</button></p>
+    <details>
+      <summary>Every state and scenario</summary>
+      <div class="scroll"><table id="nationTable"></table></div>
+    </details>
+
+    <h4>Predicted vs. actual, by county</h4>
     <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS. Population growth comes from the 2009–2013 and 2014–2018 ACS.
       A county counts as rural when at least half its people live in rural areas (2020 Census).
       <strong>Error</strong> is predicted minus actual change per year, in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
@@ -305,8 +330,8 @@
       <summary><strong>Where the numbers come from</strong></summary>
       <table>
         <tr><th>What</th><th>Source</th><th>How it gets here</th></tr>
-        <tr><td>Homes, homes built, home values, incomes, rents</td><td><a href="https://www.census.gov/programs-surveys/acs">American Community Survey (ACS)</a>, 2019–2023</td><td>Live from the Census API</td></tr>
-        <tr><td>Population and its growth</td><td>ACS, 2014–2018 and 2019–2023</td><td>Live from the Census API</td></tr>
+        <tr><td>Homes, home values, incomes, rents</td><td><a href="https://www.census.gov/programs-surveys/acs">American Community Survey (ACS)</a>, 2019–2023</td><td>Live from the Census API</td></tr>
+        <tr><td>Population and its growth</td><td>ACS, 2014–2018 and 2019–2023 (2009–2013 for the accuracy check)</td><td>Live from the Census API</td></tr>
         <tr><td>Homes lost ÷ all homes</td><td><a href="https://www.huduser.gov/portal/datasets/cinch.html">American Housing Survey, Components of Inventory Change</a>, 2015–2017</td><td>Table in main.js</td></tr>
         <tr><td>Permit value per home (hard costs)</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey (BPS)</a>, apartments, 2021–2025</td><td>Saved file, data/bps_hard_cost.json</td></tr>
         <tr><td>Cost to build one ADU</td><td><a href="https://www.census.gov/construction/bps/">Census Building Permits Survey (BPS)</a>, single-family homes, 2021–2025</td><td>Saved file, data/bps_single_family.json</td></tr>

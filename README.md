@@ -53,7 +53,8 @@ GitHub runs the same tests on every push.
 4. Read the result, then see "What moves the result most?"
 5. Click a county on the map to see its census tracts.
 6. See "County rankings" for the counties with the most homes added.
-7. Download a PDF report, CSV files or a map image.
+7. Compare every state on the national map under "How well does the baseline work?"
+8. Download a PDF report, CSV files or a map image.
 
 "How it works" at the top of the page replays the tutorial.
 
