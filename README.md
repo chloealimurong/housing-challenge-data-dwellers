@@ -18,7 +18,7 @@ Pick a place and a policy. The tool shows net new homes over five years, compare
 
 The ADU scenario can also test every single-family lot in Philadelphia, or a list of lots you upload.
 
-Every assumption can be changed. Blue boxes are yours to set. Yellow notes come from public data.
+Every assumption can be changed. Blue boxes are yours to set. Yellow boxes are filled in from public data.
 
 ## Run it on your computer
 
@@ -81,7 +81,7 @@ GitHub runs the same tests on every push.
 | `data/bps_hard_cost.json`, `data/bps_single_family.json` | Saved permit values |
 | `R/fred.R` | Refreshes the FRED file |
 | `R/bps_hard_cost.R` | Made the current apartment permit file |
-| `R/affordable_supply_map.R` | Maps affordable rentals by state, to show where the need is |
+| `R/supply_by_affordability_map.R` | Maps the share of each state's housing supply a low-income household can afford, for the slides |
 | `R/bps_single_family.R` | Makes the single-family permit file |
 | `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
 | `tests/`, `scripts/test.sh` | Automated tests |

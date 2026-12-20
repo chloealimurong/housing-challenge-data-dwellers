@@ -12,49 +12,52 @@
     :root { --c1:#ffffd9; --c3:#c7e9b4; --c5:#41b6c4; --c7:#225ea8; --c8:#253494; --c9:#081d58; }
     body, button, select, input { font-family: "Mallanna", sans-serif; }
     button, select, input { line-height: 1.3; }
-    h1, h2, h3, .card .value, label { font-family: "Mallanna", sans-serif; }
+    h1, h2, h3, label { font-family: "Mallanna", sans-serif; }
     body { margin: 0; background: #fafaf7; color: #1a1a2e; font-size: 17px; line-height: 1.35; }
     header { background: var(--c9); color: white; padding: 16px 24px; }
     header h1 { margin: 0; font-size: 23px; }
     header p { margin: 4px 0 0; opacity: .8; font-size: 16px; }
     main { max-width: 1000px; margin: 0 auto; padding: 24px; }
     .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
-    label { display: block; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
-    select, input { font-size: 17px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
+    label, .lbl { display: block; font-size: 14px; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
+    select, input { font-size: 17px; padding: 6px 8px; border: 1px solid #8a8f99; border-radius: 6px; background: #fff; }
+    select, input:not([type=checkbox]):not([type=file]) { height: 40px; box-sizing: border-box; }
     .scenarios button { font-size: 17px; padding: 8px 16px; border: 1px solid var(--c8);
       background: white; color: var(--c8); border-radius: 20px; cursor: pointer; margin-right: 6px; }
     .scenarios button.active { background: var(--c8); color: white; }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
-    .card { background: white; border-radius: 10px; padding: 16px; border: 1px solid #e5e5e5; }
-    .card .label { font-size: 14px; text-transform: uppercase; color: #666; }
-    .card .value { font-size: 32px; font-weight: 700; color: var(--c9); }
-    .card .range { font-size: 15px; color: #666; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 10px; }
+    .card { background: white; border: 1px solid #d5d8d0; border-radius: 10px; padding: 16px; }
+    .card .value { font-size: 38px; line-height: 1.2; font-weight: 700; color: var(--c9); }
+    .card .range { font-size: 16px; color: #555; }
+    #resultsScenario, #range { margin: 4px 0; }
     .bar-row { display: grid; grid-template-columns: 230px 1fr 130px; align-items: center; gap: 8px; margin: 6px 0; }
     .bar { height: 22px; background: var(--c5); border-radius: 4px; }
     .bar.selected { background: var(--c8); }
     details { background: white; border: 1px solid #e5e5e5; border-radius: 10px; padding: 12px 16px; margin-top: 16px; }
     .inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
     .inputs input { width: 100%; box-sizing: border-box; }
-    /* Section headings sit in a green oval. Buttons are blue or white, so the two don't look alike. */
-    h3, summary strong { background: var(--c3); border: 2px solid var(--c5); border-radius: 999px; color: var(--c9); }
-    h3 { width: fit-content; max-width: 100%; box-sizing: border-box; font-size: 21px; line-height: 1.3; padding: 5px 20px; margin: 32px 0 14px; }
-    summary strong { display: inline-block; font-size: 18px; line-height: 1.3; padding: 3px 16px; margin-left: 4px; }
+    /* Section headings: plain text under a thin line, so they don't look like buttons */
+    main h2 { color: var(--c9); font-size: 25px; line-height: 1.3; margin: 40px 0 12px; padding-top: 18px; border-top: 1px solid #d5d8d0; }
+    summary h2 { display: inline; color: var(--c9); font-size: 21px; margin: 0 0 0 4px; padding: 0; border: 0; }
+    summary { cursor: pointer; }
     [hidden] { display: none !important; }
     .pick { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
     #howItWorks { float: right; background: none; border: 1px solid #fff; color: #fff; border-radius: 20px;
       padding: 6px 14px; font-size: 16px; cursor: pointer; }
     /* Blue = the user sets it. Yellow = it comes from data. */
-    .tag { font: 13px/1.4 "Mallanna", sans-serif; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+    .tag { font: 13px/1.4 "Mallanna", sans-serif; padding: 1px 7px; border-radius: 4px; white-space: nowrap; }
     .tag.user { background: var(--c8); color: #fff; }
-    .tag.data { background: var(--c1); color: var(--c9); border: 1px solid var(--c5); }
+    .tag.data { background: var(--c1); color: var(--c9); border: 1px solid #d9d9a8; }
     .tag.warn { background: #fbecd8; color: #a05a00; border: 1px solid #a05a00; }
     #step5 summary { font-family: "Mallanna", sans-serif; cursor: pointer; }
     #step5 .key { font-size: 16px; line-height: 2; margin: 8px 0; }
     #step5 button { font-size: 15px; background: none; border: 0; padding: 0; color: var(--c8); text-decoration: underline; cursor: pointer; }
-    .datanote { background: var(--c1); border: 1px solid var(--c5); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 17px; line-height: 1.5; }
-    #lossMethod, .field input { border: 2px solid var(--c7); background: #fff; max-width: 100%; }
+    .datanote { border-left: 3px solid #d5d8d0; padding: 2px 0 2px 14px; margin-top: 14px; font-size: 17px; line-height: 1.5; }
+    #lossMethod, .field input { border: 1px solid var(--c7); background: #fff; max-width: 100%; }
     select { max-width: 100%; }
     .field .box span { white-space: nowrap; }
+    select { padding: 0 8px; }
+    .datanote th { border-bottom: 1px solid #eee; }
     .inputs { align-items: start; }
     .field label { text-transform: none; font-size: 15px; }
     .field .box { display: flex; align-items: center; gap: 6px; font-size: 16px; }
@@ -70,13 +73,12 @@
       box-sizing: border-box; font-size: 14px; line-height: 19px; text-align: center; }
     #infoTip { position: absolute; z-index: 10; width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 14px;
       background: white; border: 1px solid var(--c5); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 16px; }
-    .for { margin: 24px 0 -12px; font-size: 19px; }
     .scroll { overflow-x: auto; }
     #years { min-width: 760px; }
-    h4 { font-size: 18px; margin: 18px 0 6px; }
+    h3 { font-size: 18px; margin: 18px 0 6px; }
     .bps { padding-bottom: 8px; }
     .bps .big { font-size: 24px; color: var(--c9); }
-    .tag.bpsTag { background: #7fcdbb; color: var(--c9); border: 1px solid var(--c9); }
+    .tag.bpsTag { background: var(--c1); color: var(--c9); border: 1px solid #d9d9a8; }
     .link { background: none; border: 0; padding: 0 6px; color: var(--c8); text-decoration: underline; cursor: pointer; font-size: 16px; }
     .funnel { display: grid; grid-template-columns: 180px 1fr 280px; gap: 10px; align-items: center; margin: 4px 0; }
     .zips { max-height: 300px; overflow: auto; margin-top: 10px; }
@@ -91,10 +93,23 @@
     .preview { position: relative; width: 100%; max-width: 640px; margin: 0 auto; } .preview svg { width: 100%; display: block; background: white; border-radius: 10px; }
     .preview path { fill: var(--c1); stroke: var(--c5); stroke-width: 1; } .preview p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 22px; color: var(--c9); text-align: center; }
     .dot.pass { background: #225ea8; } .dot.fail { background: #b3b5a4; }
+    /* Tabs: plain words with a line under the open one */
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 32px 0 0; border-bottom: 1px solid #d5d8d0; }
+    .tabs button { background: none; border: 0; border-bottom: 4px solid transparent; padding: 8px 2px; font-size: 20px; color: #555; cursor: pointer; }
+    .tabs button[aria-selected="true"] { border-color: var(--c8); color: var(--c9); font-weight: 700; }
+    .tabPanel > h2:first-child { border-top: 0; margin-top: 16px; }
+    /* Keyboard: a thick outline on whatever is selected */
+    :focus-visible { outline: 3px solid #d1495b; outline-offset: 2px; }
+    header :focus-visible, .tour :focus-visible, #bubble :focus-visible { outline-color: #fff; }
+    .map path.area:focus { outline: none; } .map path.area:focus-visible { stroke: #d1495b; stroke-width: 4; }
+    #results:focus { outline: none; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .skip { position: absolute; left: 12px; top: -60px; z-index: 30; background: #fff; color: var(--c8); padding: 8px 16px; border-radius: 6px; }
+    .skip:focus { top: 12px; }
     /* Tutorial */
     .tour { position: fixed; inset: 0; z-index: 20; background: rgba(8,29,88,.88); color: #fff; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 16px; }
-    .tour h2 { margin: 0; font-size: 30px; font-weight: 400; }
+    .tour h2 { margin: 0; padding: 0; border: 0; font-size: 30px; font-weight: 400; color: #fff; }
     .tour p { margin: 0; font-size: 18px; line-height: 1.5; }
     .tour .run { background: #fff; color: var(--c8); }
     .tourSkip, #tourNext { background: none; border: 0; color: #fff; text-decoration: underline; font-size: 17px; cursor: pointer; }
@@ -113,7 +128,7 @@
     .map { width: 100%; height: auto; background: white; border-radius: 10px; cursor: grab; touch-action: none; }
     .map path { cursor: pointer; vector-effect: non-scaling-stroke; }
     .map.still, .map.still path { cursor: default; } .map.nation { cursor: default; touch-action: auto; }
-    #nationMap .legend:empty, #nationMap h4:empty { display: none; } #nationTable { min-width: 820px; } #nationTable tr.on { background: var(--c3); } #nationTable .link { padding: 0; text-align: left; }
+    #nationMap .legend:empty, #nationMap h3:empty { display: none; } #nationTable { min-width: 820px; } #nationTable tr.on { background: var(--c3); } #nationTable .link { padding: 0; text-align: left; }
     .key-item { display: inline-block; white-space: nowrap; }
     .legend { margin: 4px 0 12px; line-height: 2; }
     @media (min-width: 800px) { #maps.two { grid-template-columns: 1fr 1fr; } #errorMap { max-width: 640px; } }
@@ -121,15 +136,15 @@
     #tip { position: absolute; display: none; background: white; border: 1px solid #ccc; border-radius: 6px;
       padding: 6px 10px; font-size: 15px; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
     .note { font-size: 16px; color: #555; }
-    #policies { margin-top: 12px; padding: 4px 14px 10px; border: 2px solid var(--c7); border-radius: 8px; }
-    #policies h4 { margin: 8px 0 0; } #policies > .note { margin: 0 0 8px; }
+    #policies { margin-top: 12px; padding: 4px 14px 10px; border: 1px solid #d5d8d0; border-radius: 8px; }
+    #policies h3 { margin: 8px 0 0; } #policies > .note { margin: 0 0 8px; }
     .preset { color: var(--c8); }
     label.policy { display: flex; align-items: baseline; gap: 6px; text-transform: none; font-weight: 400;
       font-family: "Mallanna", sans-serif; font-size: 17px; margin: 4px 18px 4px 0; cursor: pointer; }
     .run { font-size: 17px; padding: 8px 16px; background: var(--c8); color: white; border: 0; border-radius: 20px; cursor: pointer; }
     table { border-collapse: collapse; width: 100%; margin-top: 12px; background: white; font-size: 16px; }
     th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; }
-    th { background: var(--c1); }
+    th { border-bottom: 2px solid var(--c9); }
     .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
     #rankTable { min-width: 640px; } #rankTable tr.on { background: var(--c3); } #rankTable .link { padding: 0; text-align: left; }
     /* The PDF report: only on paper */
@@ -149,6 +164,7 @@
   </style>
 </head>
 <body>
+  <a class="skip" href="#results">Skip to results</a>
   <header>
     <button id="howItWorks">How it works</button>
     <h1>Data Dwellers Scenario Tool</h1>
@@ -158,25 +174,26 @@
   <main>
     <div class="controls">
       <div class="pick">
-      <div><label for="key">Census API key</label><input id="key" type="password" placeholder="paste key"></div>
+      <div id="keyBox"><label for="key">Census API key</label><input id="key" type="password" placeholder="paste key" autocomplete="off"></div>
       <div><label for="state">1. State</label><select id="state"></select></div>
       <div><label for="county">2. County</label><select id="county"></select></div>
       <div><label for="place">3. City / town</label><select id="place" disabled></select></div>
+      <button id="keyChange" type="button" class="link" hidden>Change Census key</button>
       </div>
-      <div class="scenarios">
-        <label>4. Policy scenario</label>
-        <button data-s="baseline" class="active" aria-describedby="about-baseline">Baseline <span class="info" aria-hidden="true">i</span></button><span id="about-baseline" hidden></span>
-        <button data-s="adu" aria-describedby="about-adu">Accessory Dwelling Units (ADUs) <span class="info" aria-hidden="true">i</span></button><span id="about-adu" hidden></span>
-        <button data-s="tod" aria-describedby="about-tod">Transit-Oriented Density <span class="info" aria-hidden="true">i</span></button><span id="about-tod" hidden></span>
-        <button data-s="fees" aria-describedby="about-fees">Development Fee Reduction <span class="info" aria-hidden="true">i</span></button><span id="about-fees" hidden></span>
+      <div class="scenarios" role="group" aria-labelledby="scenarioLabel">
+        <span id="scenarioLabel" class="lbl">4. Policy scenario</span>
+        <button data-s="baseline" class="active" aria-pressed="true" aria-describedby="about-baseline">Baseline <span class="info" aria-hidden="true">i</span></button><span id="about-baseline" hidden></span>
+        <button data-s="adu" aria-pressed="false" aria-describedby="about-adu">Accessory Dwelling Units (ADUs) <span class="info" aria-hidden="true">i</span></button><span id="about-adu" hidden></span>
+        <button data-s="tod" aria-pressed="false" aria-describedby="about-tod">Transit-Oriented Density <span class="info" aria-hidden="true">i</span></button><span id="about-tod" hidden></span>
+        <button data-s="fees" aria-pressed="false" aria-describedby="about-fees">Development Fee Reduction <span class="info" aria-hidden="true">i</span></button><span id="about-fees" hidden></span>
       </div>
     </div>
     <div id="infoTip" role="tooltip" hidden></div>
 
     <details id="step5" open>
-      <summary><strong>5. Assumptions</strong> <span id="changedCount" class="note"></span></summary>
+      <summary><h2>5. Assumptions</h2> <span id="changedCount" class="note"></span></summary>
       <p class="key"><span class="tag user">You set</span> a blue box is an assumption you can change.
-        <span class="tag data">From data</span> yellow is filled in or calculated from public data.
+        <span class="tag data">From data</span> a yellow box is filled in from public data.
         <button id="resetAll" type="button">Reset all</button></p>
       <div class="method">
         <label for="lossMethod">How to count homes lost</label>
@@ -194,31 +211,48 @@
     </details>
     <div id="status">Paste your Census API key to start. <a href="https://api.census.gov/data/key_signup.html" target="_blank">Get a free key</a>.</div>
 
-    <div id="results">
-      <p class="for">Results for <b id="resultsFor">–</b> · <span id="resultsScenario"></span></p>
+    <div id="results" tabindex="-1">
+      <h2 id="resultsFor">Results</h2>
+      <p id="resultsScenario" class="note">Pick a place to see its results.</p>
       <div class="cards">
-        <div class="card"><div class="label">Homes today</div><div class="value" id="today">–</div><div class="range">ACS 2019–2023</div></div>
-        <div class="card"><div class="label">Net new homes, 5-year total</div><div class="value" id="net">–</div><div class="range" id="netRange"></div></div>
-        <div class="card"><div class="label">Percent change <b>per year</b></div><div class="value" id="pct">–</div><div class="range" id="pctRange"></div></div>
+        <div class="card"><div class="lbl">Homes today</div><div class="value" id="today">–</div><div class="range">Census estimate, 2019–2023</div></div>
+        <div class="card"><div class="lbl" id="netLabel">More homes in 5 years</div><div class="value" id="net">–</div><div class="range" id="netSum"></div></div>
+        <div class="card"><div class="lbl">Change per year</div><div class="value" id="pct">–</div><div class="range" id="pctTotal"></div></div>
       </div>
+      <p id="range" class="note"></p>
+      <p id="spoken" class="sr" role="status"></p>
     </div>
 
-    <h3>Year by year</h3>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-results" aria-controls="panel-results" aria-selected="true">Results</button>
+      <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Compare</button>
+      <button type="button" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="false" tabindex="-1">Data and accuracy</button>
+    </div>
+    <div id="panel-results" class="tabPanel" role="tabpanel" aria-labelledby="tab-results">
+    <h2 id="mapTitle">Map: counties in this state</h2>
+    <button id="resetZoom" class="run">Reset zoom</button>
+    <button id="backToState" class="run" style="display:none">← Back to state</button>
+    <span class="note">Scroll or pinch to zoom, drag to move, click a county to see its census tracts. Keyboard: Tab to the map, use the arrow keys, then press Enter. The same counties are in the rankings table below.</span>
+    <div id="maps"></div>
+
+    <section id="rankings">
+      <h2>County rankings</h2>
+      <label for="rankBy">Rank by</label>
+      <select id="rankBy">
+        <option value="homes">Number of homes</option>
+        <option value="rate">Homes per 1,000 homes today</option>
+      </select>
+      <p id="rankNote" class="note">Pick a state to rank its counties.</p>
+      <div class="scroll"><table id="rankTable"></table></div>
+      <button id="rankMore" type="button" class="link" hidden></button>
+    </section>
+
+    <h2>Year by year</h2>
     <div class="scroll"><table id="years"></table></div>
     <p id="yearsNote" class="note"></p>
 
-    <h3>Download</h3>
-    <div class="downloads">
-      <button id="getReport" type="button" class="run">Report (PDF)</button>
-      <button id="getYears" type="button" class="run">Year by year (CSV)</button>
-      <button id="getCounties" type="button" class="run">All counties (CSV)</button>
-      <button id="getAssumptions" type="button" class="run">Assumptions (CSV)</button>
-    </div>
-    <p class="note">For the PDF, choose "Save as PDF" in the print window. To save a map, use the link under it.</p>
-    <p id="downloadStatus" class="note" role="status"></p>
-
     <section id="aduParcels" hidden>
-      <h3>Which lots could have an ADU?</h3>
+      <h2>Which lots could have an ADU?</h2>
       <p>This runs the ADU Query test on every single-family lot in Philadelphia, using <a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history" target="_blank">OpenDataPhilly</a>. You can also test your own list of lots.</p>
       <label for="aduRule">Which rules?</label>
       <select id="aduRule">
@@ -231,7 +265,7 @@
       <div id="parcelFunnel"></div>
       <div id="zipBox" class="zips" hidden><table id="parcelZips"></table></div>
       <div id="parcelMapBox" hidden><svg id="parcelMap" class="lotMap"></svg><div id="parcelLegend" class="note"></div></div>
-      <h4>Test your own lots</h4>
+      <h3>Test your own lots</h3>
       <p class="note">Upload a CSV with a lot size column. House footprint, stories, zoning and building type are optional and make the answer more exact. Add latitude and longitude to see the lots on a map, anywhere in the US. The file stays on your computer. The map only asks FEMA for the buildings in that area.</p>
       <input id="lotFile" type="file" accept=".csv,text/csv" aria-label="Upload a CSV of lots">
       <button id="uploadSample" type="button" class="link">Download a template</button>
@@ -243,54 +277,50 @@
     </section>
 
     <section id="todStops" hidden>
-      <h3>Transit stops and where density could go</h3>
+      <h2>Transit stops and where density could go</h2>
       <label for="stopSet">Which stops count?</label>
       <select id="stopSet">
         <option value="major">Major stops: rail, subway, light rail and trolley</option>
         <option value="all">All stops, including bus</option>
       </select>
       <div id="stopCounts" class="datanote"></div>
-      <h4 id="cityTitle"></h4>
+      <h3 id="cityTitle"></h3>
       <div class="scroll"><table id="cityTable"></table></div>
       <p class="note">Click a city to see the census tracts and stops in its county. City limits can cross county lines, so a city and its county can have different totals.</p>
-      <h4 id="topTitle"></h4>
+      <h3 id="topTitle"></h3>
       <div class="scroll"><table id="topAreas"></table></div>
-      <p class="note">Stops come from the US DOT <a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore" target="_blank">National Transit Map</a>. Stops within about 200 meters count as one place. The maps below show the same areas. Click a county to see its census tracts and stops.</p>
+      <p class="note">Stops come from the US DOT <a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore" target="_blank">National Transit Map</a>. Stops within about 200 meters count as one place. The maps above show the same areas. Click a county to see its census tracts and stops.</p>
     </section>
-
-    <h3 id="mapTitle">Map: counties in this state</h3>
-    <button id="resetZoom" class="run">Reset zoom</button>
-    <button id="backToState" class="run" style="display:none">← Back to state</button>
-    <span class="note">Scroll or pinch to zoom, drag to move, click a county to see its census tracts.</span>
-    <div id="maps"></div>
-    <div id="tip"></div>
-
-    <section id="rankings">
-      <h3>County rankings</h3>
-      <label for="rankBy">Rank by</label>
-      <select id="rankBy">
-        <option value="homes">Number of homes</option>
-        <option value="rate">Homes per 1,000 homes today</option>
-      </select>
-      <p id="rankNote" class="note">Pick a state to rank its counties.</p>
-      <div class="scroll"><table id="rankTable"></table></div>
-      <button id="rankMore" type="button" class="link" hidden></button>
-    </section>
-
-    <h3>Compare scenarios</h3>
-    <div id="bars"></div>
 
     <details open>
-      <summary><strong>What drives this and what it can't tell you</strong></summary>
+      <summary><h2>What drives this and what it can't tell you</h2></summary>
       <ul id="explain"></ul>
     </details>
 
-    <h3>What moves the result most?</h3>
+    <h2>Download</h2>
+    <div class="downloads">
+      <button id="getReport" type="button" class="run">Report (PDF)</button>
+      <button id="getYears" type="button" class="run">Year by year (CSV)</button>
+      <button id="getCounties" type="button" class="run">All counties (CSV)</button>
+      <button id="getAssumptions" type="button" class="run">Assumptions (CSV)</button>
+    </div>
+    <p class="note">For the PDF, choose "Save as PDF" in the print window. To save a map, use the link under it.</p>
+    <p id="downloadStatus" class="note" role="status"></p>
+    </div>
+
+    <div id="panel-compare" class="tabPanel" role="tabpanel" aria-labelledby="tab-compare" hidden>
+    <h2>Compare scenarios</h2>
+    <p class="note">Net new homes over 5 years. Each policy includes the homes added if nothing changes.</p>
+    <div id="bars"></div>
+
+    <h2>What moves the result most?</h2>
     <p class="note">Each row changes one number by 25% and leaves the rest alone. Largest effect first.</p>
     <table id="sensitivity"></table>
+    </div>
 
-    <h3>How well does the baseline work?</h3>
-    <h4>The whole country, state by state</h4>
+    <div id="panel-data" class="tabPanel" role="tabpanel" aria-labelledby="tab-data" hidden>
+    <h2>How well does the baseline work?</h2>
+    <h3>The whole country, state by state</h3>
     <div class="pick">
       <div><label for="nationScenario">Scenario</label><select id="nationScenario">
         <option value="baseline">Baseline</option>
@@ -303,7 +333,7 @@
         <option value="rate">Homes per 1,000 homes today</option>
       </select></div>
     </div>
-    <div id="nationMap" class="panel"><h4></h4><svg class="map nation"></svg><div class="legend note"></div></div>
+    <div id="nationMap" class="panel"><h3></h3><svg class="map nation"></svg><div class="legend note"></div></div>
     <p id="nationNote" class="note" role="status">Add your Census key to see every state.</p>
     <p class="note">Hover over a state for its number, or click it to open it.
       <button id="nationSave" type="button" class="link" hidden>Save this map as an image</button>
@@ -313,21 +343,21 @@
       <div class="scroll"><table id="nationTable"></table></div>
     </details>
 
-    <h4>Predicted vs. actual, by county</h4>
+    <h3>Predicted vs. actual, by county</h3>
     <p class="note">We run the baseline from the 2014–2018 ACS, then check it against the change in housing units measured by the 2019–2023 ACS. Population growth comes from the 2009–2013 and 2014–2018 ACS.
       A county counts as rural when at least half its people live in rural areas (2020 Census).
       <strong>Error</strong> is predicted minus actual change per year, in percentage points; <strong>bias</strong> above 0 means the model guesses too high.</p>
     <button id="btRun" class="run">Run for selected state</button>
     <span id="btStatus" class="note"></span>
     <div class="scroll"><table id="btSummary"></table></div>
-    <div id="errorMap" class="panel" hidden><h4></h4><svg class="map still"></svg><div class="legend note"></div></div>
+    <div id="errorMap" class="panel" hidden><h3></h3><svg class="map still"></svg><div class="legend note"></div></div>
     <details>
       <summary>Every county, largest error first</summary>
       <div class="scroll"><table id="btCounties"></table></div>
     </details>
     
     <details>
-      <summary><strong>Where the numbers come from</strong></summary>
+      <summary><h2>Where the numbers come from</h2></summary>
       <table>
         <tr><th>What</th><th>Source</th><th>How it gets here</th></tr>
         <tr><td>Homes, home values, incomes, rents</td><td><a href="https://www.census.gov/programs-surveys/acs">American Community Survey (ACS)</a>, 2019–2023</td><td>Live from the Census API</td></tr>
@@ -345,6 +375,9 @@
         <tr><td>Everything in a blue box</td><td>Our team's starting values, or yours</td><td>Typed in step 5</td></tr>
       </table>
     </details>
+    </div>
+
+    <div id="tip"></div>
   </main>
 
   <div id="report"></div>

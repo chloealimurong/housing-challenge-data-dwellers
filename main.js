@@ -202,7 +202,7 @@ function presetEffect(id, e) {
 function showPolicies() {
   const list = POLICIES[scenario];
   $("policies").hidden = !list.length;                       // the baseline has none
-  $("policies").innerHTML = `<h4>Ways to set the assumptions</h4>
+  $("policies").innerHTML = `<h3>Ways to set the assumptions</h3>
     <p class="note">Each choice below changes one or more of the blue boxes for you. You can also type your own numbers in the boxes.</p>` +
     list.map((p) => `
       <label class="policy"><input type="checkbox" data-p="${p.id}" ${activePolicies.has(p.id) ? "checked" : ""}>
@@ -657,12 +657,12 @@ function showDataNotes() {
   $("costNote").innerHTML = (h.permit ? `<div class="bps"><span class="tag ${warn ? "warn" : "bpsTag"}">${warn ? "Placeholder" : "BPS data"}</span>
       <b class="big">$${fmt(h.permit)}</b> permit value per home <span class="note">(${h.source}). Census Building Permits Survey, 2021\u20132025, buildings with 5 or more homes.
       Permit value is the estimated value of the building shown on the permit. It leaves out land and fees.</span></div>` : "") +
-    `<table><tr><th>Cost to build one home</th><th>Today</th><th>With the policy</th><th></th></tr>` +
+    `<table><tr><th>Cost to build one home</th><th>Today</th><th>With the policy</th><td></td></tr>` +
     row("Land", "land", you, `${Math.round(num("landShare") * 100)}% of total cost`) +
     row("Hard costs (construction)", "hard", h.permit ? `<span class="tag ${warn ? "warn" : "bpsTag"}">${warn ? "Placeholder" : "BPS data"}</span>` : you,
       !h.permit ? "typed by you" : h.known ? `permit value \u00d7 ${h.price.toFixed(2)} FRED price change, ${h.year} to ${RENT_YEAR}` : `no FRED value for ${h.year}, so no price change`) +
     row("Soft costs (development fees)", "soft", you, `cut by ${Math.round(num("feeCut") * 100)}%`) +
-    `<tr><th>Total</th><th>$${fmt(before.total)}</th><th>$${fmt(after.total)}</th><th></th></tr>
+    `<tr><th>Total</th><th>$${fmt(before.total)}</th><th>$${fmt(after.total)}</th><td></td></tr>
       <tr><td>Monthly rent needed to build</td><td>$${fmt(f.rentNow)}</td><td>$${fmt(f.rentThen)}</td><td class="note">covers the total cost and the return developers need</td></tr>
       <tr><td>Rents that high today <span class="tag data">From ACS</span></td><td>${share1(f.now)}</td><td>${share1(f.then)}</td><td class="note">share of rented homes here</td></tr></table>
     <p class="note">Homes added = new homes expected \u00d7 ${share1(f.rented)} of homes that are rented (ACS) \u00d7 the rise from ${share1(f.now)} to ${share1(f.then)}.</p>`;
@@ -674,14 +674,14 @@ function showAduNote() {
   $("costNote").innerHTML = (c.source === "typed by you" ? "" : `<div class="bps"><span class="tag bpsTag">${c.source.startsWith("PLACEHOLDER") ? "Placeholder" : "BPS data"}</span>
       <b class="big">$${fmt(c.permit)}</b> permit value per single-family home <span class="note">(${c.source}). Census Building Permits Survey, 2021\u20132025.
       We use it as the cost of one ADU. It leaves out land, which the owner already has. A whole house is usually bigger than an ADU, so this may be too high.</span></div>`) +
-    `<table><tr><th>Paying for one ADU</th><th></th><th></th></tr>
+    `<table><tr><th>Paying for one ADU</th><td></td><td></td></tr>
       <tr><td>Cost</td><td>$${fmt(c.cost)}</td><td class="note">${c.source === "typed by you" ? "typed by you" : "permit value, and any ready-made choice above"}</td></tr>
       <tr><td>Owner pays in cash</td><td>$${fmt(c.cost * num("cash"))}</td><td class="note">${Math.round(num("cash") * 100)}% of the cost</td></tr>
       <tr><td>Owner borrows</td><td>$${fmt(l.need)}</td><td class="note">the rest${num("subsidy") > 0 ? `, minus a $${fmt(num("subsidy"))} grant` : ""}</td></tr>
       <tr><td>Monthly payment</td><td>$${fmt(l.payment)}</td><td class="note">${(num("rate") * 100).toFixed(2)}% over ${num1(num("term"))} years</td></tr>
       <tr><td>Income needed</td><td>$${fmt(l.incomeNeeded)} a year</td><td class="note">${share1(s.income)} of owners here earn this much</td></tr>
       <tr><td>Home value needed</td><td>$${fmt(l.valueNeeded)}</td><td class="note">${share1(s.value)} of owned homes here are worth this much</td></tr>
-      <tr><th>Owners who pass both</th><th>${share1(s.income * s.value)}</th><th></th></tr></table>`;
+      <tr><th>Owners who pass both</th><th>${share1(s.income * s.value)}</th><td></td></tr></table>`;
 }
 
 // What moves the result most: change one number at a time by 25% either way
@@ -737,21 +737,44 @@ function allResults() {
   };
 }
 
+// The three result tiles. The middle one shows its sum: homes built + homes from the policy - homes lost = net new homes
+const ADDED_BY = { adu: "from new ADUs", tod: "from density near transit", fees: "from lower fees" };
+function showResult(mid, range, ready) {
+  const years = `${START_YEAR + 1} to ${START_YEAR + HORIZON}`;
+  $("resultsFor").textContent = `Results for ${placeLabel()}`;
+  $("resultsScenario").textContent = `${scenario === "baseline" ? "Baseline: no new policy" : `With ${SCENARIOS[scenario].name}`}, ${years}`;
+  $("today").textContent = fmt(data.units);
+  if (!ready) {
+    $("net").textContent = $("pct").textContent = "\u2013";
+    $("netSum").textContent = scenario === "tod" && !stopPts.length ? "Loading transit stops\u2026" : "Loading population\u2026";
+    $("pctTotal").textContent = $("range").textContent = "";
+    return;
+  }
+  const net = Math.round(netOf(mid)), built = Math.round(d3.sum(mid, (y) => y.built)), policy = Math.round(policyHomes(mid));
+  const lost = built + policy - net;                          // so the rounded numbers still add up
+  const netLabel = net < 0 ? "Fewer homes in 5 years" : "More homes in 5 years";
+  $("netLabel").textContent = netLabel;
+  $("net").textContent = fmt(Math.abs(net));
+  $("netSum").textContent = `${fmt(built)} built${scenario === "baseline" ? "" : ` + ${fmt(policy)} ${ADDED_BY[scenario]}`} \u2212\u00a0${fmt(lost)}\u00a0lost`;
+  $("pct").textContent = pct(perYr(mid));
+  $("pctTotal").textContent = `${pct(net / data.units)} in total after 5 years`;
+  $("range").textContent = range ? `If our guesses are too high or too low: ${fmt(netOf(range[0]))} to ${fmt(netOf(range[1]))} homes.` : "";
+  speak(`${data.name}: ${fmt(Math.abs(net))} ${netLabel.toLowerCase()}.`);
+}
+// Tell screen readers the new result, once, after the numbers stop changing
+let speakTimer = 0;
+function speak(text) {
+  clearTimeout(speakTimer);
+  speakTimer = setTimeout(() => { if ($("spoken").textContent !== text) $("spoken").textContent = text; }, 800);
+}
+
 function render() {
   if (!data) return;
   showDataNotes();
   showSensitivity();
   const results = allResults(), { mid, range: r } = results[scenario];
   const ready = Number.isFinite(netOf(mid));        // transit stops may still be loading
-  $("resultsFor").textContent = placeLabel();
-  $("resultsScenario").textContent = SCENARIOS[scenario].name;
-  $("today").textContent = fmt(data.units);
-  $("net").textContent = ready ? fmt(netOf(mid)) : "–";
-  $("pct").textContent = ready ? pct(perYr(mid)) : "–";
-  $("netRange").textContent = !ready ? (scenario === "tod" && !stopPts.length ? "loading transit stops…" : "loading population…") : `about ${fmt(netOf(mid) / HORIZON)} a year` +
-    (r ? ` · range ${fmt(netOf(r[0]))} – ${fmt(netOf(r[1]))}` : "");
-  $("pctRange").textContent = !ready ? "" : `${pct(mid[HORIZON - 1].stock / mid[0].start - 1)} in total after 5 years` +
-    (r ? ` · range ${pct(perYr(r[0]))} – ${pct(perYr(r[1]))} a year` : "");
+  showResult(mid, r, ready);
   if (ready) showYears(mid); else $("years").innerHTML = "";
 
   const ok = (x) => Number.isFinite(netOf(x.mid));
@@ -761,7 +784,7 @@ function render() {
       <div>${SCENARIOS[s].name}</div>
       <div>${ok(x) ? `<div class="bar ${s === scenario ? "selected" : ""}" style="width:${Math.max(netOf(x.mid) / max, 0) * 100}%"></div>`
               : `<span class="note">loading…</span>`}</div>
-      <div>${ok(x) ? `${pct(perYr(x.mid))} a year` : "–"}</div>
+      <div>${ok(x) ? `${fmt(netOf(x.mid))} homes` : "–"}</div>
     </div>`).join("");
 
   const on = POLICIES[scenario].filter((p) => activePolicies.has(p.id)).map((p) => p.label);
@@ -866,7 +889,7 @@ function drawNation() {
   const values = states.map((d) => val(d.fips)).filter(Number.isFinite), { color, breaks } = colorScale(values);
   const what = scn === "baseline" ? "Net new homes" : "Homes added", title = `${SCENARIOS[scn].name}: ${what.toLowerCase()} over 5 years${rate ? ", per 1,000 homes today" : ""}`;
   const panel = d3.select("#nationMap"), svg = panel.select("svg").attr("viewBox", "0 0 800 500").attr("role", "img").attr("aria-label", title);
-  panel.select("h4").text(title);
+  panel.select("h3").text(title);
   const path = d3.geoPath(d3.geoAlbersUsa().fitExtent([[10, 10], [790, 490]], { type: "FeatureCollection", features: nationShapes }));
   svg.selectAll("path.area").data(nationShapes, (f) => f.id).join("path").attr("class", "area").attr("d", path)
     .attr("fill", (f) => (Number.isFinite(val(f.id)) ? color(val(f.id)) : "#eee")).attr("stroke", "white").attr("stroke-width", 1)
@@ -876,6 +899,7 @@ function drawNation() {
       $("tip").innerHTML = `<b>${f.properties.name}</b><br>${Number.isFinite(x) ? `${what}: ${show(x)}` : "no data yet"}`;
     }).on("mouseleave", () => ($("tip").style.display = "none"))
     .on("click", (e, f) => openState(f.id));
+  mapKeys(svg, path, (f) => `${f.properties.name}: ${Number.isFinite(val(f.id)) ? `${what}, ${show(val(f.id))}` : "no data yet"}`, (f) => openState(f.id));
   // The number on each state that has room for it
   const short = (x) => (rate ? show(x) : (x < 0 ? "\u2212" : "") + (Math.abs(x) < 1000 ? fmt(Math.abs(x)) : d3.format(Math.abs(x) < 10000 ? ".2~s" : ".3~s")(Math.abs(x))));
   const shift = { "12": [14, 4], "22": [-9, -4], "26": [10, 14], "54": [-4, 3], "02": [4, 0] };   // where the middle of the state isn't a good spot
@@ -883,12 +907,12 @@ function drawNation() {
   const dark = (c) => d3.lab(c).l < 60;
   svg.selectAll("text").data(nationShapes.filter((f) => Number.isFinite(val(f.id)) && path.area(f) > 1100), (f) => f.id).join("text")
     .attr("transform", (f) => `translate(${spot(f)})`).attr("text-anchor", "middle").attr("dy", "0.35em").attr("font-size", 12).attr("font-family", "Mallanna, sans-serif")
-    .attr("pointer-events", "none").attr("fill", (f) => (dark(color(val(f.id))) ? "#fff" : "#081d58")).text((f) => short(val(f.id)));
+    .attr("pointer-events", "none").attr("aria-hidden", "true").attr("fill", (f) => (dark(color(val(f.id))) ? "#fff" : "#081d58")).text((f) => short(val(f.id)));
   const total = d3.sum(values.length && rate ? states : [], (d) => nationValue(d, scn, false)), homes = d3.sum(states, (d) => d.units);
   $("nationNote").textContent = scn === "tod" && nationStops === "loading" ? "Loading every rail stop in the country. This can take a minute\u2026"
     : scn === "tod" && nationStops === "failed" ? "The national transit stops didn't load. Pick another scenario, then this one again to retry."
     : `All states and DC: ${rate ? (total / homes * 1000).toFixed(1) + " per 1,000 homes" : fmt(d3.sum(values)) + " homes"}. Uses the step 5 numbers, so a rate or cost you type applies to every state.` +
-      (scn === "tod" ? " Rail stops only, even if you count bus stops above." : "") + (scn === "baseline" && Math.min(...values) < 0 ? " A minus sign means more homes are lost than built." : "");
+      (scn === "tod" ? " Rail stops only, even if you count bus stops in the Results tab." : "") + (scn === "baseline" && Math.min(...values) < 0 ? " A minus sign means more homes are lost than built." : "");
   const key = values.length ? breaks.map((b, i) => [PAL[i], show(b)]) : [];
   panel.select(".legend").html(key.map(([c, label]) => `<span class="key-item"><span class="swatch" style="background:${c}"></span>${label}</span>`).join(" "));
   mapLegends.nation = { note: "", dots: false, items: key };
@@ -1069,7 +1093,7 @@ async function drawMap() {
   d3.select("#maps .preview").remove();
   const panels = d3.select("#maps").selectAll("div.panel").data(keys, (k) => k).join((enter) => {
     const p = enter.append("div").attr("class", "panel");
-    p.append("h4"); p.append("svg").attr("class", "map").call(zoom); p.append("div").attr("class", "legend note");
+    p.append("h3"); p.append("svg").attr("class", "map").call(zoom); p.append("div").attr("class", "legend note");
     return p;
   }).order();
   $("maps").classList.toggle("two", keys.length > 1);
@@ -1089,6 +1113,34 @@ function colorScale(values, splitZero = true) {
            breaks: zeros ? [0, ...(above.length ? [d3.min(above), ...scale.quantiles()] : [])] : [d3.min(values), ...scale.quantiles()] };
 }
 
+// Keyboard use of a map: one Tab stop, arrow keys move to the next area in that direction, Enter opens it
+function mapKeys(svg, path, label, open) {
+  const areas = svg.selectAll("path.area"), at = new Map(areas.data().map((f) => [f.id, path.centroid(f)]));
+  svg.attr("role", "group");
+  areas.attr("tabindex", (f, i) => (i ? -1 : 0)).attr("role", open ? "button" : "img").attr("aria-label", label)
+    .on("focus", function (e, f) {
+      areas.attr("tabindex", -1); this.setAttribute("tabindex", 0);
+      if (!this.matches(":focus-visible")) return;
+      const b = this.getBoundingClientRect();
+      $("tip").textContent = label(f);
+      Object.assign($("tip").style, { display: "block", left: b.right + scrollX + 8 + "px", top: b.top + scrollY + "px" });
+    })
+    .on("blur", () => ($("tip").style.display = "none"))
+    .on("keydown", (e, f) => {
+      if (open && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("tip").style.display = "none"; return open(f); }
+      const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!way) return;
+      e.preventDefault();
+      const [x, y] = at.get(f.id);
+      let best = null, least = Infinity;
+      for (const [id, [a, b]] of at) {
+        const ahead = (a - x) * way[0] + (b - y) * way[1], side = Math.abs((a - x) * way[1]) + Math.abs((b - y) * way[0]);
+        if (ahead > 0.5 && ahead + 2 * side < least) { least = ahead + 2 * side; best = id; }
+      }
+      if (best) areas.filter((d) => d.id === best).node().focus();
+    });
+}
+
 // One map: title, shapes and legend
 function drawLayer(panel, layerKey, { features, lookup, tracts }) {
   const layer = LAYERS[layerKey];
@@ -1096,7 +1148,7 @@ function drawLayer(panel, layerKey, { features, lookup, tracts }) {
   const shade = (x) => (layer.abs ? Math.abs(x) : x);
   const values = features.map(val).filter(Number.isFinite);
   const { color, breaks } = colorScale(values.map(shade), !layer.abs);
-  panel.select("h4").text(layer.title);
+  panel.select("h3").text(layer.title);
 
   const svg = panel.select("svg").attr("viewBox", "0 0 800 500").attr("role", "img").attr("aria-label", layer.title);
   const path = d3.geoPath(d3.geoMercator().fitSize([800, 500], { type: "FeatureCollection", features }));
@@ -1116,6 +1168,9 @@ function drawLayer(panel, layerKey, { features, lookup, tracts }) {
     })
     .on("mouseleave", () => ($("tip").style.display = "none"))
     .on("click", (e, f) => { if (!tracts && layerKey !== "error") { $("county").value = f.id.slice(2); loadPlaces(); } });
+
+  const open = tracts || layerKey === "error" ? null : async (f) => { $("county").value = f.id.slice(2); await loadPlaces(); $("backToState").focus(); };
+  mapKeys(svg, path, (f) => `${lookup[f.id]?.name || f.properties.name}: ${Number.isFinite(val(f)) ? layer.fmt(val(f)) : "no data"}`, open);
 
   // Transit stops as dots once a county is open (a whole state has too many to draw)
   const showDots = tracts && (layerKey === "stops" || layerKey === "tod");
@@ -1153,8 +1208,7 @@ $("backToState").addEventListener("click", () => {
 $("btRun").addEventListener("click", runBacktest);
 document.querySelectorAll(".scenarios [data-s]").forEach((btn) =>
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".scenarios [data-s]").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
+    document.querySelectorAll(".scenarios [data-s]").forEach((b) => { b.classList.toggle("active", b === btn); b.setAttribute("aria-pressed", b === btn); });
     scenario = btn.dataset.s;
     showPolicies();
     showAssumptions();
@@ -1326,10 +1380,10 @@ function showParcels() {
     ["Owner lives there", ok * owner, `${Math.round(owner * 100)}%, city average, ACS`],
     ["Owner can afford it", ok * owner * afford, `${num1(afford * 100)}%, our ADU model, city average`],
     ["Likely built in 5 years", ok * owner * afford * num("uptake"), `${num1(num("uptake") * 100)}%, step 5`]];
-  $("parcelFunnel").innerHTML = `<h4>${at ? `ZIP code ${at.zip}` : "All of Philadelphia"}</h4>` + steps.map(([label, n, why], i) => `
+  $("parcelFunnel").innerHTML = `<h3>${at ? `ZIP code ${at.zip}` : "All of Philadelphia"}</h3>` + steps.map(([label, n, why], i) => `
     <div class="funnel"><div>${label}</div><div><div class="bar ${i === 1 ? "selected" : ""}" style="width:${Math.max(n / homes * 100, 0.4)}%"></div></div>
       <div><b>${fmt(n)}</b> <span class="note">${why}</span></div></div>`).join("");
-  $("parcelZips").innerHTML = `<tr><th>ZIP code</th><th>Single-family lots</th><th>Pass</th><th>Share</th><th></th></tr>` +
+  $("parcelZips").innerHTML = `<tr><th>ZIP code</th><th>Single-family lots</th><th>Pass</th><th>Share</th><td></td></tr>` +
     parcelZips.map((z) => `<tr${z.zip === parcelWhere ? ' class="on"' : ""}><td>${esc(z.zip)}</td><td>${fmt(z.homes)}</td><td><b>${fmt(z.ok)}</b></td>
       <td>${z.homes ? Math.round(z.ok / z.homes * 100) : 0}%</td><td><button type="button" class="link" data-zip="${esc(z.zip)}">Show lots</button></td></tr>`).join("");
   $("zipBox").hidden = false;
@@ -1570,7 +1624,7 @@ function buildReport() {
         `<td>${fmt(netOf(x.mid))}</td><td>${s === "baseline" ? "\u2013" : signed(netOf(x.mid) - base)}</td><td>${x.range ? x.range.map((y) => fmt(netOf(y))).join(" to ") : "\u2013"}</td><td>${pct(perYr(x.mid))}</td>`}</tr>`).join("")}</table>
     <p class="small">${fmt(data.units)} homes today (ACS 2019\u20132023). Don't add the scenarios together, because the same lot could be counted twice.</p>
     <h2>Year by year: ${SCENARIOS[scenario].name}</h2><table>${$("years").innerHTML}</table>
-    <div class="maps ${maps.length > 1 ? "two" : ""}">${maps.map((p) => `<div><h2>${p.querySelector("h4").textContent}</h2>${p.querySelector("svg").outerHTML}<p class="small">${p.querySelector(".legend").innerHTML}</p></div>`).join("")}</div>
+    <div class="maps ${maps.length > 1 ? "two" : ""}">${maps.map((p) => `<div><h2>${p.querySelector("h3").textContent}</h2>${p.querySelector("svg").outerHTML}<p class="small">${p.querySelector(".legend").innerHTML}</p></div>`).join("")}</div>
     ${ranks.length ? `<div class="keep"><h2>Top counties in ${state}${$("rankBy").value === "rate" ? ", per 1,000 homes" : ""}</h2>
     <table><tr><th>Rank</th><th>County</th><th>Homes today</th><th>${scenario === "baseline" ? "Net new homes" : "Added by policy"}</th><th>Per 1,000 homes</th></tr>${ranks.map((x) =>
       `<tr><td>${x.rank}</td><td>${x.d.name}</td><td>${fmt(x.d.units)}</td><td>${fmt(x.homes)}</td><td>${x.rate.toFixed(1)}</td></tr>`).join("")}</table></div>` : ""}
@@ -1597,13 +1651,35 @@ $("getReport").addEventListener("click", () => download(() => {
   print();
 }));
 
+// ---------- tabs: click one, or use the left and right arrow keys ----------
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function showTab(name) {
+  tabs.forEach((t) => {
+    const on = t.id === `tab-${name}`;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  });
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => showTab(t.id.slice(4)));
+  t.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    showTab(next.id.slice(4));
+    next.focus();
+  });
+});
+
 // ---------- tutorial: welcome, then a spotlight on each real part of the page ----------
 const TOUR = [
   { on: ".pick", text: "Pick a state, county or city", more: "Homes, people, incomes and rents are pulled live from the American Community Survey (ACS), a Census survey. Add your free Census key first." },
   { on: ".scenarios", text: "Choose a policy scenario", more: "Hover over a name, or tap its i, for the official description." },
-  { on: "#step5", text: "Change the assumptions", more: "Type your own numbers in the blue boxes, or tick a choice that sets them for you. Yellow notes come from data, such as the ACS." },
-  { on: "#results", text: "Read the result", more: "The place is named at the top. You get the change per year, then every year from 2024 to 2028.",
-    empty: { text: "Your results will appear here", more: "Add your Census key and pick a place first. You'll see the change per year, then every year from 2024 to 2028." } },
+  { on: "#step5", text: "Change the assumptions", more: "Type your own numbers in the blue boxes, or tick a choice that sets them for you. Yellow boxes are filled in from data, such as the ACS." },
+  { on: "#results", text: "Read the result", more: "Homes built, minus homes lost, is how many more homes the place would have in 5 years. The tabs below show the map, every year and how the policies compare.",
+    empty: { text: "Your results will appear here", more: "Add your Census key and pick a place first. You'll see homes built, homes lost and how many more homes the place would have in 5 years." } },
   { on: "#maps", text: "Click a county on the map", more: "It opens the census tracts inside that county. Each scenario shows its own maps.",
     empty: { text: "Your map will appear here", more: "This is a blank map of Pennsylvania. Once you add your Census key, each county is colored by its result, and you can click one to see its census tracts." } },
 ];
@@ -1615,6 +1691,7 @@ function showTour(step) {
   $("spot").hidden = $("bubble").hidden = step < 1;
   if (step === 0) $("tourStart").focus();
   if (step > 0) {
+    showTab("results");                                      // the map step points at something in this tab
     const part = TOUR[step - 1], t = !data && part.empty ? { ...part, ...part.empty } : part;   // before a key is added there is nothing to show yet
     document.querySelector(t.on).scrollIntoView({ block: "center" });
     $("bubbleText").textContent = t.text;
@@ -1665,8 +1742,14 @@ function start() {
   const k = $("key").value.trim();
   if (!k) return;
   try { localStorage.setItem("censusKey", k); } catch {}
-  loadStates().catch((e) => ($("status").textContent = e.message));
+  loadStates().then(() => showKey(false)).catch((e) => { showKey(true); $("status").textContent = e.message; });
 }
+// Once the key works, hide its box
+function showKey(on) {
+  $("keyBox").hidden = !on;
+  $("keyChange").hidden = on;
+}
+$("keyChange").addEventListener("click", () => { showKey(true); $("key").focus(); });
 $("key").addEventListener("change", start);
 try { $("key").value = localStorage.getItem("censusKey") || ""; } catch {}
 buildAssumptions();
