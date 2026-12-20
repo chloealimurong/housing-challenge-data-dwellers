@@ -3,6 +3,7 @@
 How many homes could a place gain in five years, and how much could one housing policy change that? This web tool gives a quick, year-by-year estimate for any US state, county, or city/town.
 
 **Live tool:** https://chloealimurong.github.io/housing-challenge-data-dwellers/
+**Demo:** https://streamable.com/lz51ob
 **Team:** Chloe Alimurong, Sue Jia, Gabriel Leavell, Zach Romano
 
 ## What it does
