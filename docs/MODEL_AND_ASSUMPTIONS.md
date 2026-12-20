@@ -159,7 +159,7 @@ These are spread evenly over the five years.
 | Our scenario | It has a single-family building and at least 600 sq ft of open land. Open land = lot size − (living area ÷ stories). If the house size is unknown, the lot must be 1,600 sq ft or more. |
 | Philadelphia today | It is zoned RSA-5 or CMX-1, the building is detached or semi-detached, the lot is 1,600 sq ft or more, and the ADU is 800 sq ft or less ([L&I checklist](https://www.phila.gov/media/20220308130807/PZ_004_INF_Accessory-Dwelling-Unit-Checklist-rev-3.8.2022.pdf)) |
 
-It then multiplies the lots that pass by the share of owners who live there, the share who can afford an ADU, and the share who build. Those shares are averages for the whole city.
+It then multiplies the lots that pass by the share of owners who live there, the share who can afford an ADU, and the share who build. Those shares are averages for the whole city. On the map, it shows the lot as a building footprint per zip code.
 
 **3. Transit-oriented density**
 
