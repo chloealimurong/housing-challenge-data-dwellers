@@ -810,7 +810,7 @@ function showStops() {
   if (!stopPts.length) return ($("stopCounts").textContent = "Loading transit stops…");
   const where = tracts ? countyData[$("state").value + $("county").value]?.name || "this county" : $("state").selectedOptions[0].textContent;
   const s = stopSummary(pts);
-  $("stopCounts").innerHTML = `<span class="tag data">National Transit Map</span> <b>${fmt(s.rowsAll)}</b> stops in ${where}.
+  $("stopCounts").innerHTML = `<span class="tag data">National Transit Map</span> <b>${fmt(s.rowsAll)}</b> stops in ${esc(where)}.
     <b>${fmt(s.rowsMajor)}</b> of them are major (rail), at about <b>${fmt(s.major)}</b> separate places.<br>
     <span class="note">${STOP_TYPES.map(([name, codes]) => {
       const re = new RegExp(`(^|;)(${codes})(;|$)`), n = pts.filter((p) => re.test(p[2])).length;
@@ -1250,7 +1250,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 const PHL = "https://phl.carto.com/api/v2/sql";          // OpenDataPhilly: Office of Property Assessment properties
 const MIN_LOT = 1600, MAX_ADU = 800;                     // Zoning Code 14-604(11), L&I checklist PZ_004
 let parcelRows = null, parcelZips = null, parcelWhere = "", phlCounty = null, phlShapes = null;
-const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function esc(t) { return String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 
 // Can this lot have an ADU? ok is true, false, or null when something is missing.
 //   scenario  the challenge rule: a single-family lot with enough open land for the ADU
@@ -1616,7 +1616,7 @@ function buildReport() {
   const state = $("state").selectedOptions[0]?.textContent || "", ranks = rankCounties(scenario, $("rankBy").value).slice(0, 10);
   const maps = [...document.querySelectorAll("#maps .panel")].filter((p) => p.querySelector("path.area"));
   const used = assumptionRows().filter((a) => a.scenario === "All scenarios" || a.scenario === SCENARIOS[scenario].name);
-  $("report").innerHTML = `<h1>${placeLabel()}</h1>
+  $("report").innerHTML = `<h1>${esc(placeLabel())}</h1>
     <p class="sub">${SCENARIOS[scenario].name}. New homes over 5 years, 2024 to 2028. Data Dwellers Scenario Tool, ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.</p>
     <h2>How the scenarios compare</h2>
     <table><tr><th>Scenario</th><th>Net new homes</th><th>Compared with baseline</th><th>Range</th><th>Change per year</th></tr>${Object.entries(all).map(([s, x]) =>
@@ -1624,8 +1624,8 @@ function buildReport() {
         `<td>${fmt(netOf(x.mid))}</td><td>${s === "baseline" ? "\u2013" : signed(netOf(x.mid) - base)}</td><td>${x.range ? x.range.map((y) => fmt(netOf(y))).join(" to ") : "\u2013"}</td><td>${pct(perYr(x.mid))}</td>`}</tr>`).join("")}</table>
     <p class="small">${fmt(data.units)} homes today (ACS 2019\u20132023). Don't add the scenarios together, because the same lot could be counted twice.</p>
     <h2>Year by year: ${SCENARIOS[scenario].name}</h2><table>${$("years").innerHTML}</table>
-    <div class="maps ${maps.length > 1 ? "two" : ""}">${maps.map((p) => `<div><h2>${p.querySelector("h3").textContent}</h2>${p.querySelector("svg").outerHTML}<p class="small">${p.querySelector(".legend").innerHTML}</p></div>`).join("")}</div>
-    ${ranks.length ? `<div class="keep"><h2>Top counties in ${state}${$("rankBy").value === "rate" ? ", per 1,000 homes" : ""}</h2>
+    <div class="maps ${maps.length > 1 ? "two" : ""}">${maps.map((p) => `<div><h2>${esc(p.querySelector("h3").textContent)}</h2>${p.querySelector("svg").outerHTML}<p class="small">${p.querySelector(".legend").innerHTML}</p></div>`).join("")}</div>
+    ${ranks.length ? `<div class="keep"><h2>Top counties in ${esc(state)}${$("rankBy").value === "rate" ? ", per 1,000 homes" : ""}</h2>
     <table><tr><th>Rank</th><th>County</th><th>Homes today</th><th>${scenario === "baseline" ? "Net new homes" : "Added by policy"}</th><th>Per 1,000 homes</th></tr>${ranks.map((x) =>
       `<tr><td>${x.rank}</td><td>${x.d.name}</td><td>${fmt(x.d.units)}</td><td>${fmt(x.homes)}</td><td>${x.rate.toFixed(1)}</td></tr>`).join("")}</table></div>` : ""}
     <div class="keep"><h2>Assumptions used</h2>
@@ -1658,7 +1658,7 @@ function showTab(name) {
     const on = t.id === `tab-${name}`;
     t.setAttribute("aria-selected", on);
     t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).hidden = !on;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;   // the tab's own panel
   });
 }
 tabs.forEach((t, i) => {

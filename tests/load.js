@@ -21,7 +21,9 @@ function loadTool({ d3 } = {}) {
   });
   vm.runInContext(read("main.js"), context, { filename: "main.js" });
   const run = (code) => vm.runInContext(code, context);       // run code with access to the tool's functions
-  run(`ASSUMPTIONS.forEach((a) => ($(a.id).value = a.def)); $("lossMethod").value = "ahs"; $("stopSet").value = "major"; $("state").value = "42"; $("rankBy").value = "homes"; bpsCost = ${read("data/bps_hard_cost.json")}; bpsHome = ${read("data/bps_single_family.json")}; fredCost = ${JSON.stringify(readJson("data/fred.json").costIndex)};`);
+  // Pass the saved data in as objects, not as code
+  context.saved = { bpsCost: readJson("data/bps_hard_cost.json"), bpsHome: readJson("data/bps_single_family.json"), fredCost: readJson("data/fred.json").costIndex };
+  run(`ASSUMPTIONS.forEach((a) => ($(a.id).value = a.def)); $("lossMethod").value = "ahs"; $("stopSet").value = "major"; $("state").value = "42"; $("rankBy").value = "homes"; bpsCost = saved.bpsCost; bpsHome = saved.bpsHome; fredCost = saved.fredCost;`);
   context.place = { ...readJson("tests/pennsylvania.json"), geoid: "42", key: "42" };
   run(`popThen = { "42": place.popThen }`);
   return { run, context, set: (id, value) => run(`$(${JSON.stringify(id)}).value = ${JSON.stringify(String(value))}`) };
