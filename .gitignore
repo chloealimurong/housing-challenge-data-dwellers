@@ -61,3 +61,4 @@ sbom.spdx.json
 # ==============================================================================
 node_modules/
 !examples/fake_lots_pittsburgh.csv
+!docs/affordable_supply_by_state.csv

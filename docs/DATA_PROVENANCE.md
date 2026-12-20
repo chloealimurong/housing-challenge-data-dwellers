@@ -39,6 +39,7 @@ No dataset was supplied by a state for the challenge.
 | B25032 | Owner-occupied single-family homes, and the share of homes that are rented |
 | B25076–B25078, B25081, B25118 | Home values, mortgages and owner incomes, for the ADU scenario |
 | B25056 | Rents, for the fee scenario |
+| B25063, B25118 | Rents with utilities and renter incomes, for the affordable rentals map (`R/affordable_supply_map.R`). The map is background and does not feed the model. |
 
 - The Census marks missing values with negative codes. We treat them as missing.
 - Homes are assumed to be spread evenly inside each rent and income bracket.

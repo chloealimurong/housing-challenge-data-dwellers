@@ -81,6 +81,7 @@ GitHub runs the same tests on every push.
 | `data/bps_hard_cost.json`, `data/bps_single_family.json` | Saved permit values |
 | `R/fred.R` | Refreshes the FRED file |
 | `R/bps_hard_cost.R` | Made the current apartment permit file |
+| `R/affordable_supply_map.R` | Maps affordable rentals by state, to show where the need is |
 | `R/bps_single_family.R` | Makes the single-family permit file |
 | `R/bps_hard_cost_5plus.R` | Optional: makes a permit file that counts apartments only |
 | `tests/`, `scripts/test.sh` | Automated tests |
