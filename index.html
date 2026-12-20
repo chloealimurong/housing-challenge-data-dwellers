@@ -81,12 +81,13 @@
     .funnel { display: grid; grid-template-columns: 180px 1fr 280px; gap: 10px; align-items: center; margin: 4px 0; }
     .zips { max-height: 300px; overflow: auto; margin-top: 10px; }
     .zips tr.on { background: var(--c3); }
-    #parcelMap { width: 100%; background: white; border-radius: 10px; margin-top: 10px; cursor: grab; touch-action: none; }
-    #parcelMap path { vector-effect: non-scaling-stroke; }
-    #parcelMap .tract { fill: #fafaf7; stroke: #ccc; stroke-width: 1; }
-    #parcelMap .lots { fill: none; stroke-width: 3; stroke-linecap: round; }
-    #parcelMap .lots.fail { stroke: #b3b5a4; } #parcelMap .lots.pass { stroke: #225ea8; }
-    #parcelMap .building { fill-rule: evenodd; stroke: none; } #parcelMap .building.fail { fill: #b3b5a4; } #parcelMap .building.pass { fill: #225ea8; }
+    .lotMap { width: 100%; background: white; border-radius: 10px; margin-top: 10px; cursor: grab; touch-action: none; }
+    .lotMap path { vector-effect: non-scaling-stroke; }
+    .lotMap .tract { fill: #fafaf7; stroke: #ccc; stroke-width: 1; }
+    .lotMap .lots { fill: none; stroke-width: 3; stroke-linecap: round; }
+    .lotMap .lots.fail { stroke: #b3b5a4; } .lotMap .lots.pass { stroke: #225ea8; }
+    .lotMap .other { fill: #e6e7dc; fill-rule: evenodd; } .dot.other { background: #e6e7dc; }
+    .lotMap .building { fill-rule: evenodd; stroke: none; } .lotMap .building.fail { fill: #b3b5a4; } .lotMap .building.pass { fill: #225ea8; }
     .preview { position: relative; width: 100%; max-width: 640px; margin: 0 auto; } .preview svg { width: 100%; display: block; background: white; border-radius: 10px; }
     .preview path { fill: var(--c1); stroke: var(--c5); stroke-width: 1; } .preview p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 22px; color: var(--c9); text-align: center; }
     .dot.pass { background: #225ea8; } .dot.fail { background: #b3b5a4; }
@@ -228,13 +229,15 @@
       <span id="parcelStatus" class="note" role="status"></span>
       <div id="parcelFunnel"></div>
       <div id="zipBox" class="zips" hidden><table id="parcelZips"></table></div>
-      <div id="parcelMapBox" hidden><svg id="parcelMap"></svg><div id="parcelLegend" class="note"></div></div>
+      <div id="parcelMapBox" hidden><svg id="parcelMap" class="lotMap"></svg><div id="parcelLegend" class="note"></div></div>
       <h4>Test your own lots</h4>
-      <p class="note">Upload a CSV with a lot size column. House footprint, stories, zoning and building type are optional and make the answer more exact. The file stays on your computer.</p>
+      <p class="note">Upload a CSV with a lot size column. House footprint, stories, zoning and building type are optional and make the answer more exact. Add latitude and longitude to see the lots on a map, anywhere in the US. The file stays on your computer. The map only asks FEMA for the buildings in that area.</p>
       <input id="lotFile" type="file" accept=".csv,text/csv" aria-label="Upload a CSV of lots">
       <button id="uploadSample" type="button" class="link">Download a template</button>
       <button id="uploadGet" type="button" class="link" hidden>Download results</button>
       <p id="uploadStatus" class="note" role="status"></p>
+      <p id="uploadMapNote" class="note" role="status"></p>
+      <div id="uploadMapBox" hidden><svg id="uploadMap" class="lotMap"></svg><div id="uploadLegend" class="note"></div></div>
       <div class="zips"><table id="uploadOut"></table></div>
     </section>
 
@@ -311,6 +314,7 @@
         <tr><td>Construction price changes</td><td><a href="https://fred.stlouisfed.org/">FRED, St. Louis Fed</a></td><td>Saved file, data/fred.json</td></tr>
         <tr><td>Development fees and the 50% cut</td><td>The challenge brief</td><td>Typed in step 5</td></tr>
         <tr><td>Philadelphia lots</td><td><a href="https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history">OpenDataPhilly</a>, Office of Property Assessment, and the city's <a href="https://opendataphilly.org/datasets/building-footprints/">building footprints</a></td><td>Live from the city</td></tr>
+        <tr><td>Buildings around uploaded lots</td><td><a href="https://gis-fema.hub.arcgis.com/pages/usa-structures">FEMA and ORNL, USA Structures</a></td><td>Live from FEMA</td></tr>
         <tr><td>Transit stops</td><td><a href="https://geodata.bts.gov/datasets/national-transit-map-stops/explore">National Transit Map Stops</a>, US DOT</td><td>Live from the map service</td></tr>
         <tr><td>Rural and urban counties</td><td>2020 Decennial Census</td><td>Live from the Census API</td></tr>
         <tr><td>Everything in a blue box</td><td>Our team's starting values, or yours</td><td>Typed in step 5</td></tr>

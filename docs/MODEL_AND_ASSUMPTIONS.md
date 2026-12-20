@@ -44,6 +44,7 @@ These names and definitions come from the challenge brief.
 | Development fees and the 50% cut | Challenge brief | – | Typed in step 5 |
 | Philadelphia lots | [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history), Office of Property Assessment | `opa_properties_public` | Live, city service |
 | Philadelphia building outlines | [OpenDataPhilly building footprints](https://opendataphilly.org/datasets/building-footprints/) | `LI_BUILDING_FOOTPRINTS` | Live, city service |
+| Buildings around uploaded lots | [USA Structures](https://gis-fema.hub.arcgis.com/pages/usa-structures), FEMA and Oak Ridge National Laboratory | `USA_Structures_View` | Live, map service |
 | Transit stops | [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore), US DOT | All stops in the state, with their type (bus, rail, subway and so on) | Live, map service |
 | Home values, mortgages, owner incomes | ACS 2019–2023 | B25076–B25078, B25081, B25118, B25032 | Live, Census API |
 | Rents, and the share of homes that are rented | ACS 2019–2023 | B25056, B25032 | Live, Census API |
@@ -186,7 +187,9 @@ home value needed = amount borrowed ÷ (85% − 50% × share of owners with a mo
 
 It then multiplies the lots that pass by the share of owners who live there, the share who can afford an ADU, and the share who build. Those shares are averages for the whole city. On the map, each lot is drawn as its building footprint, one ZIP code at a time. The footprints come from the city. A building goes with the lot at the same address, or the lot whose point falls inside it. A lot with no matching building is a dot. The footprints are for the map only. The test still uses living area ÷ stories.
 
-`examples/fake_lots_pittsburgh.csv` has 40 made-up lots for trying the upload.
+**Uploaded lots** get the same kind of map anywhere in the US if the file has latitude and longitude. The buildings come from FEMA's USA Structures. Each lot gets the building its point falls in, or the closest one within 25 meters, so a match can be wrong where buildings are close together. The map does not change the test.
+
+`examples/fake_lots_pittsburgh.csv` has 40 made-up lots for trying the upload. The lot sizes, addresses and zoning are invented and do not describe the real buildings under them.
 
 **3. Transit-oriented density**
 

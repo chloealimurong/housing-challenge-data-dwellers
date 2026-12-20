@@ -16,6 +16,7 @@ The tool uses public data only. Most of it loads live when someone picks a place
 | Transit stops | US DOT, [National Transit Map Stops](https://geodata.bts.gov/datasets/national-transit-map-stops/explore) | Current service | Live | [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). We filter, group and count the stops. | Public |
 | Philadelphia properties (`opa_properties_public`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history) | Updated daily | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
 | Philadelphia building footprints (`LI_BUILDING_FOOTPRINTS`) | City of Philadelphia, [OpenDataPhilly](https://opendataphilly.org/datasets/building-footprints/) | Updated by the city | Live | [City of Philadelphia terms of use](https://metadata.phila.gov/#help/help-faqs/what-are-the-terms-of-use/) | Public |
+| Building outlines, all states | FEMA and Oak Ridge National Laboratory, [USA Structures](https://catalog.data.gov/dataset/usa-structures) | Current service | Live | [US government work](https://www.usa.gov/government-works), as listed on Data.gov. Credit FEMA and ORNL. | Public |
 | Made-up lots, `examples/fake_lots_pittsburgh.csv` | Data Dwellers | – | December 2026 | Apache-2.0. Not real places. | Team-created |
 | Permit value per home, `data/bps_hard_cost.json` | Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | 2021–2025, combined | December 2026 | US government work, public domain | Team-created from public data |
 | Permit value per single-family home, `data/bps_single_family.json` | Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | 2021–2025, combined | December 2026 | US government work, public domain | Team-created from public data |
@@ -70,5 +71,5 @@ The tool uses no restricted or confidential data.
 
 - **Census data** is published as totals for an area, not as records about people.
 - **Philadelphia property records** are public and include street addresses. The tool requests the address, lot, building and zoning. It never requests owner names, and it does not save the records.
-- **Files a user uploads** are read in the browser and are not sent anywhere.
+- **Files a user uploads** are read in the browser and are not sent anywhere. If a file has latitude and longitude, the map asks FEMA for the buildings in that area, so FEMA's service sees the edges of the area.
 - **The Census API key** stays in the user's browser and is sent only to the Census API.

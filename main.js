@@ -1153,22 +1153,28 @@ async function mapZip(zip) {
 // or to the lot whose point falls inside it.
 const FOOTPRINTS = "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/LI_BUILDING_FOOTPRINTS/FeatureServer/0/query";
 async function addFootprints(zip) {
-  const lots = parcelRows, note = (t) => { if (parcelWhere === zip) $("parcelStatus").textContent = t; };
+  const lots = parcelRows, current = () => parcelWhere === zip && parcelRows === lots, note = (t) => { if (current()) $("parcelStatus").textContent = t; };
   note("Loading building footprints\u2026");
   const edge = (k) => { const v = lots.map((p) => p[k]).sort(d3.ascending); return [d3.quantileSorted(v, 0.002) - 0.0005, d3.quantileSorted(v, 0.998) + 0.0005]; };   // ignores a few misplaced points
-  const [w, e] = edge("x"), [s, n] = edge("y");
-  const ask = (more) => fetch(`${FOOTPRINTS}?${new URLSearchParams({ where: "fcode=1810", geometry: `${w},${s},${e},${n}`, geometryType: "esriGeometryEnvelope", inSR: 4326, ...more })}`)
-    .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error.message); return j; });
-  const { count } = await ask({ returnCountOnly: true, f: "json" }), buildings = [], pages = d3.range(0, count, 2000);
-  for (let i = 0; i < pages.length; i += 6) {               // 2,000 buildings a page, six pages at a time
-    const got = await Promise.all(pages.slice(i, i + 6).map((resultOffset) => ask({ outFields: "address", outSR: 4326, geometryPrecision: 6, orderByFields: "objectid", resultOffset, resultRecordCount: 2000, f: "geojson" })));
-    if (parcelWhere !== zip || parcelRows !== lots) return;
-    for (const g of got) buildings.push(...g.features);
-    note(`Loading building footprints: ${Math.min(100, Math.round(buildings.length / count * 100))}%`);
-  }
+  const buildings = await getBuildings(FOOTPRINTS, { where: "fcode=1810", outFields: "address", orderByFields: "objectid" }, edge("x"), edge("y"), current, note);
+  if (!buildings) return;
   matchFootprints(lots, buildings);
   note("");
   drawParcels();
+}
+// Every building in a rectangle, 2,000 a page and six pages at a time. Returns null if the user moved on.
+async function getBuildings(service, fields, [w, e], [s, n], current, note, most = Infinity) {
+  const ask = (more) => fetch(`${service}?${new URLSearchParams({ where: fields.where, geometry: `${w},${s},${e},${n}`, geometryType: "esriGeometryEnvelope", inSR: 4326, ...more })}`)
+    .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error.message); return j; });
+  const { count } = await ask({ returnCountOnly: true, f: "json" }), buildings = [], pages = d3.range(0, count, 2000);
+  if (count > most) throw new Error("too many buildings");
+  for (let i = 0; i < pages.length; i += 6) {
+    const got = await Promise.all(pages.slice(i, i + 6).map((resultOffset) => ask({ outSR: 4326, geometryPrecision: 6, resultOffset, resultRecordCount: 2000, f: "geojson", ...fields })));
+    if (!current()) return null;
+    for (const g of got) buildings.push(...g.features);
+    note(`Loading building footprints: ${Math.min(100, Math.round(buildings.length / count * 100))}%`);
+  }
+  return current() ? buildings : null;
 }
 function matchFootprints(lots, buildings) {
   const tidy = (t) => String(t || "").toUpperCase().replace(/\s+/g, " ").trim(), cell = (x, y) => `${Math.floor(x / 0.0005)},${Math.floor(y / 0.0005)}`;
@@ -1212,53 +1218,106 @@ function showParcels() {
 }
 
 // Each lot is drawn as its building footprint, or a dot if it has none: dark = passes, pale = doesn't
-const parcelZoom = d3.zoom().scaleExtent([1, 60]).on("zoom", (e) => d3.select("#parcelMap g").attr("transform", e.transform));
 function drawParcels() {
   $("parcelMapBox").hidden = false;
   const [rule, size] = [$("aduRule").value, num("aduSqft")];
-  const spot = { type: "MultiPoint", coordinates: parcelRows.map((p) => [p.x, p.y]) };
-  const path = d3.geoPath(d3.geoMercator().fitExtent([[20, 20], [780, 480]], spot)), project = path.projection();
-  const tested = parcelRows.map((p) => ({ ...p, ...aduTest(p, rule, size), at: project([p.x, p.y]) }));
-  const svg = d3.select("#parcelMap").attr("viewBox", "0 0 800 500").call(parcelZoom).call(parcelZoom.transform, d3.zoomIdentity);
-  const g = svg.selectAll("g").data([null]).join("g");
-  g.selectAll("path.tract").data(phlShapes).join("path").attr("class", "tract").attr("d", path);
+  drawLots("parcelMap", "parcelLegend", parcelRows.map((p) => ({ ...p, ...aduTest(p, rule, size) })), { outline: phlShapes });
+}
+// outline: shapes behind the lots. others: buildings that aren't on any lot. keepZoom: redraw without moving the map.
+function drawLots(id, legendId, lots, { outline = [], others = [], keepZoom = false } = {}) {
+  const spot = { type: "MultiPoint", coordinates: lots.map((p) => [p.x, p.y]) };
+  const projection = d3.geoMercator().fitExtent([[20, 20], [780, 480]], spot);
+  const most = 800 / (2 * Math.PI) * 2 ** 19;               // don't zoom in past a few blocks when the lots are close together
+  if (!(projection.scale() < most)) projection.scale(most).center(d3.geoCentroid(spot)).translate([400, 250]);
+  const path = d3.geoPath(projection), project = path.projection();
+  const tested = lots.map((p) => ({ ...p, at: project([p.x, p.y]) }));
+  const svg = d3.select("#" + id).attr("viewBox", "0 0 800 500"), g = svg.selectAll("g").data([null]).join("g");
+  const zoomLots = d3.zoom().scaleExtent([1, 60]).on("zoom", (e) => g.attr("transform", e.transform));
+  svg.call(zoomLots);
+  if (!keepZoom) svg.call(zoomLots.transform, d3.zoomIdentity);
+  const rings = (shape) => shape.map((ring) => "M" + ring.map((c) => project(c).map((v) => v.toFixed(2)).join(" ")).join("L") + "Z").join("");
+  g.selectAll("path.tract").data(outline).join("path").attr("class", "tract").attr("d", path);
+  g.selectAll("path.other").data(others.length ? [others] : []).join("path").attr("class", "other").attr("d", (o) => o.map(rings).join(""));
+  g.selectAll("path.building").data([false, true]).join("path").attr("class", (ok) => `building ${ok ? "pass" : "fail"}`)
+    .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok && p.shape?.length).map((p) => rings(p.shape)).join(""));
   g.selectAll("path.lots").data([false, true]).join("path").attr("class", (ok) => `lots ${ok ? "pass" : "fail"}`).raise()
     .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok && !p.shape?.length).map((p) => `M${p.at[0].toFixed(2)} ${p.at[1].toFixed(2)}h0`).join(""));
-  g.selectAll("path.building").data([false, true]).join("path").attr("class", (ok) => `building ${ok ? "pass" : "fail"}`)
-    .attr("d", (ok) => tested.filter((p) => (p.ok === true) === ok && p.shape?.length)
-      .map((p) => p.shape.map((ring) => "M" + ring.map((c) => project(c).map((v) => v.toFixed(2)).join(" ")).join("L") + "Z").join("")).join(""));
   const tree = d3.quadtree(tested, (p) => p.at[0], (p) => p.at[1]);
   svg.on("mousemove", (e) => {
-    const t = d3.zoomTransform(svg.node()), [x, y] = t.invert(d3.pointer(e)), p = tree.find(x, y, 8 / t.k);
+    const t = d3.zoomTransform(svg.node()), [x, y] = t.invert(d3.pointer(e)), p = tree.find(x, y, 12 / t.k);
     $("tip").style.display = p ? "block" : "none";
     if (!p) return;
     $("tip").style.left = e.pageX + 12 + "px"; $("tip").style.top = e.pageY + 12 + "px";
-    $("tip").innerHTML = `<b>${esc(p.id)}</b><br>${p.ok ? "Passes" : "Doesn't pass"}: ${esc(p.why)}<br>Lot ${fmt(p.lot)} sq ft · ${esc(p.zoning)}`;
+    $("tip").innerHTML = `<b>${esc(p.id)}</b><br>${p.ok === null ? "Needs information" : p.ok ? "Passes" : "Doesn't pass"}: ${esc(p.why)}<br>${p.lot ? `Lot ${fmt(p.lot)} sq ft` : ""}${p.zoning ? ` \u00b7 ${esc(p.zoning)}` : ""}`;
   }).on("mouseleave", () => ($("tip").style.display = "none"));
-  $("parcelLegend").innerHTML = `<span class="dot pass"></span> passes (${fmt(tested.filter((p) => p.ok).length)}) &nbsp; <span class="dot fail"></span> doesn't pass (${fmt(tested.filter((p) => !p.ok).length)}). Hover for the address and reason. Scroll to zoom.${tested.some((p) => p.shape?.length) ? " Each shape is a building. A dot means we found no building for that lot." : ""}`;
+  const count = (ok) => fmt(tested.filter((p) => p.ok === ok).length), unknown = tested.some((p) => p.ok === null);
+  $(legendId).innerHTML = `<span class="dot pass"></span> passes (${count(true)}) &nbsp; <span class="dot fail"></span> doesn't pass (${count(false)})${unknown ? ` or needs information (${count(null)})` : ""}.
+    ${others.length ? `<span class="dot other"></span> other buildings. ` : ""}Hover for the address and reason. Scroll to zoom.${tested.some((p) => p.shape?.length) ? " Each shape is a building. A dot means we found no building for that lot." : ""}`;
 }
 
 // Upload: the same test on the user's own lots. The file is read in the browser and never sent anywhere.
-let uploaded = null;
+let uploaded = null, uploadOthers = [], uploadDrawn = null;
 const UPLOAD_COLS = {
   lot: /lot.?(size|area|sq|acre)|total_area|parcel.?area|gross_area|^(area|acres?|sq_?ft)$/i, footprint: /foot.?print/i, livable: /livable|living/i,
-  stories: /stor(y|ies)/i, zoning: /zon/i, type: /building.?(type|code)|bldg|house.?type/i, id: /address|location|parcel.?(id|number)|^id$|name/i,
+  lat: /^lat(itude)?$/i, lon: /^(lon|lng|long|longitude)$/i, stories: /stor(y|ies)/i, zoning: /zon/i, type: /building.?(type|code)|bldg|house.?type/i, id: /address|location|parcel.?(id|number)|^id$|name/i,
 };
 async function readUpload(file) {
   const rows = d3.csvParse(await file.text()), cols = rows.columns || [];
   const pick = Object.fromEntries(Object.entries(UPLOAD_COLS).map(([k, re]) => [k, cols.find((c) => re.test(c.trim()))]));
+  uploadOthers = [];
   if (!pick.lot) { uploaded = null; $("uploadStatus").textContent = `No lot size column found. Name it "lot_sqft" or "lot_acres". Your columns: ${cols.join(", ") || "none"}.`; return showUpload(); }
   const value = (r, k) => parseFloat(String(r[pick[k]] ?? "").replace(/[,$\s]/g, "")) || 0, acres = /acre/i.test(pick.lot) ? 43560 : 1;
   uploaded = rows.map((r, i) => ({ id: r[pick.id] || `Row ${i + 1}`, lot: value(r, "lot") * acres, footprint: value(r, "footprint"),
-    livable: value(r, "livable"), stories: value(r, "stories"), zoning: r[pick.zoning] || "", type: r[pick.type] || "", raw: r }));
+    livable: value(r, "livable"), stories: value(r, "stories"), zoning: r[pick.zoning] || "", type: r[pick.type] || "", y: value(r, "lat"), x: value(r, "lon"), raw: r }));
   $("uploadStatus").textContent = `Read ${fmt(rows.length)} lots from ${file.name}. Lot size came from the column "${pick.lot}".`;
   showUpload();
+  await mapUpload();
+}
+// Map the uploaded lots on FEMA's building outlines, which cover the whole country. Only the edges of the area are sent to FEMA, not the file.
+const USA_BUILDINGS = "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0/query";
+const onMap = (p) => Math.abs(p.y) > 0 && Math.abs(p.y) <= 90 && Math.abs(p.x) > 0 && Math.abs(p.x) <= 180;
+async function mapUpload() {
+  const rows = uploaded, placed = rows.filter(onMap), current = () => uploaded === rows, note = (t) => { if (current()) $("uploadMapNote").textContent = t; };
+  if (!placed.length) return note("To see a map, add latitude and longitude columns to your file.");
+  const missing = rows.length - placed.length, left = missing ? ` ${fmt(missing)} lots have no location, so they aren't on the map.` : "";
+  note("Loading building footprints\u2026");
+  try {
+    const edge = (k) => { const [a, b] = d3.extent(placed, (p) => p[k]); return [a - 0.0008, b + 0.0008]; };
+    const buildings = await getBuildings(USA_BUILDINGS, { where: "1=1", outFields: "OBJECTID", orderByFields: "OBJECTID" }, edge("x"), edge("y"), current, note, 20000);
+    if (!buildings) return;
+    uploadOthers = matchNearest(placed, buildings);
+    note("Buildings: FEMA and Oak Ridge National Laboratory, USA Structures." + left);
+    showUpload();
+  } catch (e) {
+    note((e.message === "too many buildings" ? "These lots cover too large an area to load every building, so each lot is a dot." : "Building footprints didn't load, so each lot is a dot.") + left);
+  }
+}
+// Give each lot the building its point falls in, or the closest one within 25 meters. Returns the buildings left over.
+function matchNearest(lots, buildings) {
+  const shapes = buildings.filter((b) => b.geometry).map((b) => {
+    const polygons = b.geometry.type === "Polygon" ? [b.geometry.coordinates] : b.geometry.coordinates, outer = polygons[0][0];
+    return { rings: polygons.flat(), outer, middle: [d3.mean(outer, (c) => c[0]), d3.mean(outer, (c) => c[1])], used: false };
+  });
+  const meters = (p, [x, y]) => Math.hypot((p.x - x) * 111320 * Math.cos(p.y * Math.PI / 180), (p.y - y) * 110540);
+  for (const p of lots) {
+    const close = shapes.filter((b) => Math.abs(b.middle[0] - p.x) < 0.003 && Math.abs(b.middle[1] - p.y) < 0.003);   // within about 300 meters
+    let best = close.find((b) => d3.polygonContains(b.outer, [p.x, p.y]));
+    if (!best) { const near = d3.least(close, (b) => (b.used ? Infinity : meters(p, b.middle))); if (near && meters(p, near.middle) <= 25 && !near.used) best = near; }
+    p.shape = best ? best.rings : [];
+    if (best) best.used = true;
+  }
+  return shapes.filter((b) => !b.used).map((b) => b.rings);
 }
 const testUploads = () => uploaded.map((p) => ({ ...p, ...aduTest(p, $("aduRule").value, num("aduSqft")) }));
 const answer = (ok) => (ok === null ? "Needs information" : ok ? "Buildable" : "Not buildable");
 function showUpload() {
   $("uploadGet").hidden = !uploaded;
-  if (!uploaded) return ($("uploadOut").innerHTML = "");
+  $("uploadMapBox").hidden = !uploaded?.some(onMap);
+  if (!uploaded) { $("uploadMapNote").textContent = ""; return ($("uploadOut").innerHTML = ""); }
+  if (uploaded.some(onMap)) {
+    drawLots("uploadMap", "uploadLegend", testUploads().filter(onMap), { others: uploadOthers, keepZoom: uploadDrawn === uploaded });
+    uploadDrawn = uploaded;
+  }
   const t = testUploads(), n = (ok) => t.filter((p) => p.ok === ok).length;
   $("uploadOut").innerHTML = `<tr><th>${fmt(n(true))} buildable, ${fmt(n(false))} not${n(null) ? `, ${fmt(n(null))} need information` : ""}</th><th>Lot (sq ft)</th><th>Result</th><th>Why</th></tr>` +
     t.slice(0, 200).map((p) => `<tr><td>${esc(p.id)}</td><td>${fmt(p.lot)}</td><td><b>${answer(p.ok)}</b></td><td>${esc(p.why)}</td></tr>`).join("") +
@@ -1276,7 +1335,7 @@ $("aduRule").addEventListener("change", () => { showParcels(); if (parcelZips) c
 $("lotFile").addEventListener("change", (e) => { if (e.target.files[0]) readUpload(e.target.files[0]); });
 $("uploadGet").addEventListener("click", () => saveCsv("adu_results.csv", d3.csvFormat(testUploads().map((p) => ({ ...p.raw, adu_result: answer(p.ok), adu_reason: p.why })))));
 $("uploadSample").addEventListener("click", () => saveCsv("lot_template.csv",
-  "address,lot_sqft,footprint_sqft,stories,zoning,building_type\nExample lot A,2400,900,2,RSA5,SEMI/DET\nExample lot B,1100,700,2,RSA5,ROW\n"));
+  "address,lot_sqft,footprint_sqft,stories,zoning,building_type,latitude,longitude\nExample lot A,2400,900,2,RSA5,SEMI/DET,40.0395,-75.1817\nExample lot B,1100,700,2,RSA5,ROW,40.0401,-75.1822\n"));
 
 // ---------- county rankings ----------
 let allCounties = false;   // false: show the first 10
