@@ -849,7 +849,7 @@ soft costs   = development fees ($50,000 today, $25,000 with the policy)
 land         = 15% of total cost, the same before and after
 rent needed  = (land + hard + soft) × required return ÷ (12 × occupancy × (1 − operating cost))
 homes added  = new homes each year × share of homes that are rented
-             × (share of rents high enough with the cut − share high enough without it)
+             × (share of rents that pass the Yield on Cost cut off with fee reduction − share of rents that pass the Yield on Cost cut off without fee reduction)
 ```
 ***Development Fee Reduction Scenario Calculations
 
