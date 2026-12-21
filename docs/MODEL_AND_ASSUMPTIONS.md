@@ -986,6 +986,7 @@ Under our benchmark assumptions, reducing development fees by \$25,000 per housi
 - **Loss rates are regional and from 2015–2017.** Every place in a region gets the same rate. They cannot show a local demolition program, a disaster or the age of local homes.
 - **Construction cost is a state average.** It misses differences between cities and rural areas in the same state.
 - **Permit value may be lower than the true cost to build.** It is an estimate made when the permit is issued.
+- **Transit density counts single-family lots only.** The challenge asks for more residential density near major stops. We apply it to single-family lots, where today's zoning limits homes the most. Apartment buildings, parking lots, vacant land and commercial sites near stations are left out, so this is likely a low estimate. "Two extra homes per lot" stands for the added height or floor area the policy allows.
 - **Bus stops get the same half-mile buffer as rail** if you include them, which is generous.
 - **The lot check is a first screen, not a permit decision.** It does not check overlays, historic status, setbacks or owner occupancy. Under today's rules, the city also requires the ADU to fit inside an existing building.
 - **Averages can hide differences.** The tool runs the fee scenario once on the whole state. Running it on each county and adding them up gives a different total.

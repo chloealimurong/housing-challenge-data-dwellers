@@ -23,7 +23,7 @@ Every assumption can be changed. Blue boxes are yours to set. Yellow boxes are f
 
 ## Run it on your computer
 
-You need a free [Census API key](https://api.census.gov/data/key_signup.html) and an internet connection.
+You need a free [Census API key](https://api.census.gov/data/key_signup.html) and an internet connection. To try it first, click "try it without one" under the key box. The Census allows a limited number of requests a day without a key.
 
 1. Download or clone this repository.
 2. Open a terminal in the project folder and start a local server:

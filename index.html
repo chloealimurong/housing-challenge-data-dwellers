@@ -93,6 +93,11 @@
     .preview { position: relative; width: 100%; max-width: 640px; margin: 0 auto; } .preview svg { width: 100%; display: block; background: white; border-radius: 10px; }
     .preview path { fill: var(--c1); stroke: var(--c5); stroke-width: 1; } .preview p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 22px; color: var(--c9); text-align: center; }
     .dot.pass { background: #225ea8; } .dot.fail { background: #b3b5a4; }
+    .keyHelp { font-size: 14px; color: #555; margin: 4px 0 0; } .keyHelp .link { font-size: inherit; padding: 0; }
+    .takeaway { font-size: 18px; line-height: 1.5; color: var(--c9); border-left: 4px solid var(--c5); padding: 4px 0 4px 14px; margin: 18px 0 0; }
+    .foot { max-width: 1040px; margin: 48px auto 0; padding: 18px 20px 32px; border-top: 1px solid #d5d8d0; font-size: 15px; }
+    .foot p { margin: 4px 0; }
+    @media print { .foot { display: none; } }
     /* Tabs: plain words with a line under the open one */
     .tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 32px 0 0; border-bottom: 1px solid #d5d8d0; }
     .tabs button { background: none; border: 0; border-bottom: 4px solid transparent; padding: 8px 2px; font-size: 20px; color: #555; cursor: pointer; }
@@ -174,7 +179,8 @@
   <main>
     <div class="controls">
       <div class="pick">
-      <div id="keyBox"><label for="key">Census API key</label><input id="key" type="password" placeholder="paste key" autocomplete="off"></div>
+      <div id="keyBox"><label for="key">Census API key</label><input id="key" type="password" placeholder="paste key" autocomplete="off">
+        <p class="keyHelp"><a href="https://api.census.gov/data/key_signup.html" target="_blank" rel="noopener">Get a free key</a> (about a minute) or <button id="noKey" type="button" class="link">try it without one</button></p></div>
       <div><label for="state">1. State</label><select id="state"></select></div>
       <div><label for="county">2. County</label><select id="county"></select></div>
       <div><label for="place">3. City / town</label><select id="place" disabled></select></div>
@@ -312,6 +318,7 @@
     <h2>Compare scenarios</h2>
     <p class="note">Net new homes over 5 years. Each policy includes the homes added if nothing changes.</p>
     <div id="bars"></div>
+    <p id="takeaway" class="takeaway"></p>
 
     <h2>What moves the result most?</h2>
     <p class="note">Each row changes one number by 25% and leaves the rest alone. Largest effect first.</p>
@@ -379,6 +386,15 @@
 
     <div id="tip"></div>
   </main>
+
+  <footer class="foot">
+    <p><b>Data Dwellers Scenario Tool v1.0.0</b> ·
+      <a href="https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/MODEL_AND_ASSUMPTIONS.md" target="_blank" rel="noopener">Model &amp; Assumptions</a> ·
+      <a href="https://github.com/chloealimurong/housing-challenge-data-dwellers/blob/main/docs/DATA_PROVENANCE.md" target="_blank" rel="noopener">Data sources</a> ·
+      <a href="https://github.com/chloealimurong/housing-challenge-data-dwellers" target="_blank" rel="noopener">Source code (Apache 2.0)</a></p>
+    <p class="note">Data: ACS 2019–2023 and 2014–2018 · American Housing Survey 2015–2017 · Building Permits Survey 2021–2025 · FRED, November 2026 · US DOT National Transit Map.
+      Rough estimates, not forecasts. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.</p>
+  </footer>
 
   <div id="report"></div>
 

@@ -66,3 +66,7 @@ node_modules/
 # Files RStudio makes by itself
 .RData
 .Rhistory
+
+# Downloads and outputs the R scripts make again when needed
+data_cache/
+output/

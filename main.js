@@ -741,6 +741,21 @@ function allResults() {
   };
 }
 
+// The "so what" under the comparison: which policy adds the most homes here, and which is least certain
+function takeaway(results) {
+  const base = netOf(results.baseline.mid), extra = (x) => netOf(x.mid) - base;
+  const ready = ["adu", "tod", "fees"].filter((s) => Number.isFinite(netOf(results[s].mid)));
+  if (!Number.isFinite(base) || ready.length < 3) return "";
+  const order = ready.sort((a, b) => extra(results[b]) - extra(results[a])), [top, ...rest] = order, t = results[top];
+  if (extra(t) < 1) return `In ${data.name}, none of the three policies adds homes under these assumptions.`;
+  const width = (s) => netOf(results[s].range[1]) - netOf(results[s].range[0]);
+  const shaky = [...order].sort((a, b) => width(b) - width(a))[0];
+  return `In ${data.name}, ${SCENARIOS[top].name} adds the most homes: about ${fmt(extra(t))} more than if nothing changes over 5 years ` +
+    `(${fmt(netOf(t.range[0]) - base)} to ${fmt(netOf(t.range[1]) - base)}). ` +
+    `${rest.map((s) => `${SCENARIOS[s].name} adds about ${fmt(extra(results[s]))}`).join(", and ")}. ` +
+    `${SCENARIOS[shaky].name} has the widest range, so it depends most on our assumptions.`;
+}
+
 // The three result tiles. The middle one shows its sum: homes built + homes from the policy - homes lost = net new homes
 const ADDED_BY = { adu: "from new ADUs", tod: "from density near transit", fees: "from lower fees" };
 function showResult(mid, range, ready) {
@@ -790,6 +805,7 @@ function render() {
               : `<span class="note">loading…</span>`}</div>
       <div>${ok(x) ? `${fmt(netOf(x.mid))} homes` : "–"}</div>
     </div>`).join("");
+  $("takeaway").textContent = takeaway(results);
 
   const on = POLICIES[scenario].filter((p) => activePolicies.has(p.id)).map((p) => p.label);
   const mine = ASSUMPTIONS.filter((a) => (a.group === scenario || (a.group === "baseline" && (!a.only || a.only === $("lossMethod").value))) && isChanged(a)).map((a) => a.label);
@@ -1742,10 +1758,11 @@ async function drawPreview() {
 }
 
 // Start once there's a key (remembered in this browser only, never in the code)
-function start() {
+// Without a key the Census API still answers, up to a daily limit, so "try it without one" just starts.
+function start(noKey = false) {
   const k = $("key").value.trim();
-  if (!k) return;
-  try { localStorage.setItem("censusKey", k); } catch {}
+  if (!k && noKey !== true) return;
+  if (k) try { localStorage.setItem("censusKey", k); } catch {}
   loadStates().then(() => showKey(false)).catch((e) => { showKey(true); $("status").textContent = e.message; });
 }
 // Once the key works, hide its box
@@ -1754,7 +1771,8 @@ function showKey(on) {
   $("keyChange").hidden = on;
 }
 $("keyChange").addEventListener("click", () => { showKey(true); $("key").focus(); });
-$("key").addEventListener("change", start);
+$("key").addEventListener("change", () => start());
+$("noKey").addEventListener("click", () => { $("status").textContent = "Without a key, the Census allows a limited number of requests a day."; start(true); });
 try { $("key").value = localStorage.getItem("censusKey") || ""; } catch {}
 buildAssumptions();
 showPolicies();
