@@ -133,6 +133,18 @@ test("fees: homes added on Pennsylvania data", () => {
   near(t.run("feeUplift(place)"), f.rented * (f.then - f.now), 1e-12);
 });
 
+test("fees: the three multipliers and other soft costs", () => {
+  const t = loadTool(), base = t.run("costs(place).before"), homes = t.run("feeUplift(place)");
+  t.set("costMult", 1.25);
+  near(t.run("costs(place).before.hard"), base.hard * 1.25, 1e-6);               // construction cost x 1.25
+  t.set("costMult", 1); t.set("otherSoft", 20000);
+  const c = t.run("costs(place)");
+  near(c.before.total - c.after.total, 25000, 1e-6);                              // other soft costs don't change with the fee cut
+  near(c.before.total, (base.hard + 50000 + 20000) / 0.85, 1e-6);                 // land is still 15% of the total
+  t.set("otherSoft", 0); t.set("poolMult", 2);
+  near(t.run("feeUplift(place)"), 2 * homes, 1e-12);                             // the pool multiplier scales the homes added
+});
+
 test("fees: no cut adds nothing, a bigger cut never adds fewer", () => {
   const t = loadTool();
   let last = 0;

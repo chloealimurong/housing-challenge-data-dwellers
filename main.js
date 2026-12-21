@@ -74,11 +74,14 @@ const ASSUMPTIONS = [
   { group: "fees", id: "softCost", label: "Soft costs: development fees per home", unit: "$", def: 50000, step: 5000, src: "Set by the challenge: planning, environmental review, building and impact fees" },
   { group: "fees", id: "feeCut", label: "Fee reduction", unit: "%", pct: true, def: 50, step: 5, src: "Set by the challenge: $50,000 becomes $25,000" },
   { group: "fees", id: "hardUnit", label: "Hard costs per home", unit: "$", def: "", blank: "from BPS", step: 5000, src: "Filled in from BPS permit data. Type a number to replace it." },
+  { group: "fees", id: "costMult", label: "Construction cost multiplier", unit: "\u00d7", def: 1, step: 0.05, src: "Raise it if you think permit values are too low, lower it if too high. 1.25 adds 25%." },
+  { group: "fees", id: "otherSoft", label: "Other soft costs per home", unit: "$", def: 0, step: 5000, src: "Costs not in the permit value or the fees, such as design or financing. None by default." },
   { group: "fees", id: "landShare", label: "Land, share of total cost", unit: "%", pct: true, def: 15, step: 1, src: "Usually 10\u201320% (<a href=\"https://www.brookings.edu/articles/making-apartments-more-affordable-starts-with-understanding-the-costs-of-building-them/\" target=\"_blank\">Brookings</a>)" },
   { group: "fees", id: "bpsYear", label: "Year of the permit data", unit: "year", def: 2023, step: 1, src: "Middle of the 2021\u20132025 permits in our file" },
   { group: "fees", id: "capRate", label: "Market cap rate", unit: "%", pct: true, def: 5.5, step: 0.25, src: "US average was 5.8% (<a href=\"https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf\" target=\"_blank\">CBRE, 2026</a>)" },
   { group: "fees", id: "spread", label: "Extra return developers need", unit: "%", pct: true, def: 1.5, step: 0.25, src: "Typical target is 1.5\u20132 points (<a href=\"https://www.mmcginvest.com/post/from-pro-forma-to-value-converting-development-cash-flows-into-a-defensible-feasibility-study\" target=\"_blank\">MMCG</a>)" },
   { group: "fees", id: "occupancy", label: "Homes occupied", unit: "%", pct: true, def: 95, step: 1, src: "US vacancy was 4.8% (<a href=\"https://mktgdocs.cbre.com/2299/705187f2-274b-4e93-b8ed-fd21ccc6cfc4-894136610/Q1_2026_U.S._Multifamily_Figur.pdf\" target=\"_blank\">CBRE, 2026</a>)" },
+  { group: "fees", id: "poolMult", label: "Opportunity pool multiplier", unit: "\u00d7", def: 1, step: 0.25, src: "Scales the homes that could be built. 1 = the baseline's new homes \u00d7 the share rented." },
   { group: "fees", id: "opex", label: "Operating cost, share of rent", unit: "%", pct: true, def: 35, step: 5, src: "Leaves 62% of rent as income; industry average is 60% (<a href=\"https://www.naahq.org/sites/default/files/2022-10/2021%20Income_Expense%20IQ%20Executive%20Summary.pdf\" target=\"_blank\">NAA, 2021</a>)" },
 ];
 const ASSUME = Object.fromEntries(ASSUMPTIONS.map((a) => [a.id, a]));
@@ -520,11 +523,11 @@ function hardCost(d) {
 
 // Cost to build one home: land + hard costs (construction) + soft costs (development fees)
 function costs(d) {
-  const hard = hardCost(d).cost, soft = inputVal("softCost"), share = Math.min(num("landShare"), 0.9);
-  const land = (hard + soft) * share / (1 - share);                        // the same before and after the policy
-  const before = { land, hard, soft };
-  const after = { land, hard: applyPolicies("hardUnit", hard), soft: num("softCost") * Math.max(1 - num("feeCut"), 0) };
-  for (const c of [before, after]) c.total = c.land + c.hard + c.soft;
+  const hard = hardCost(d).cost * num("costMult"), soft = inputVal("softCost"), other = num("otherSoft"), share = Math.min(num("landShare"), 0.9);
+  const land = (hard + soft + other) * share / (1 - share);                // the same before and after the policy
+  const before = { land, hard, soft, other };
+  const after = { land, hard: applyPolicies("hardUnit", hard), soft: num("softCost") * Math.max(1 - num("feeCut"), 0), other };
+  for (const c of [before, after]) c.total = c.land + c.hard + c.soft + c.other;
   return { before, after };
 }
 
@@ -543,7 +546,7 @@ function feeEffect(d, cap = num("capRate")) {
 }
 function feeUplift(d, cap) {
   const f = feeEffect(d, cap);
-  return f.rented * Math.max(f.then - f.now, 0);
+  return f.rented * Math.max(f.then - f.now, 0) * num("poolMult");     // the multiplier scales the pool of homes that could be built
 }
 
 // ---------- transit stops (BTS National Transit Map) ----------
@@ -660,12 +663,13 @@ function showDataNotes() {
     `<table><tr><th>Cost to build one home</th><th>Today</th><th>With the policy</th><td></td></tr>` +
     row("Land", "land", you, `${Math.round(num("landShare") * 100)}% of total cost`) +
     row("Hard costs (construction)", "hard", h.permit ? `<span class="tag ${warn ? "warn" : "bpsTag"}">${warn ? "Placeholder" : "BPS data"}</span>` : you,
-      !h.permit ? "typed by you" : h.known ? `permit value \u00d7 ${h.price.toFixed(2)} FRED price change, ${h.year} to ${RENT_YEAR}` : `no FRED value for ${h.year}, so no price change`) +
+      (!h.permit ? "typed by you" : h.known ? `permit value \u00d7 ${h.price.toFixed(2)} FRED price change, ${h.year} to ${RENT_YEAR}` : `no FRED value for ${h.year}, so no price change`) + (num("costMult") !== 1 ? ` \u00d7 ${num("costMult")} multiplier` : "")) +
     row("Soft costs (development fees)", "soft", you, `cut by ${Math.round(num("feeCut") * 100)}%`) +
+    (num("otherSoft") ? row("Other soft costs", "other", you, "the same before and after") : "") +
     `<tr><th>Total</th><th>$${fmt(before.total)}</th><th>$${fmt(after.total)}</th><td></td></tr>
       <tr><td>Monthly rent needed to build</td><td>$${fmt(f.rentNow)}</td><td>$${fmt(f.rentThen)}</td><td class="note">covers the total cost and the return developers need</td></tr>
       <tr><td>Rents that high today <span class="tag data">From ACS</span></td><td>${share1(f.now)}</td><td>${share1(f.then)}</td><td class="note">share of rented homes here</td></tr></table>
-    <p class="note">Homes added = new homes expected \u00d7 ${share1(f.rented)} of homes that are rented (ACS) \u00d7 the rise from ${share1(f.now)} to ${share1(f.then)}.</p>`;
+    <p class="note">Homes added = new homes expected \u00d7 ${share1(f.rented)} of homes that are rented (ACS) \u00d7 the rise from ${share1(f.now)} to ${share1(f.then)}${num("poolMult") !== 1 ? ` \u00d7 ${num("poolMult")} opportunity pool multiplier` : ""}.</p>`;
 }
 
 // How the ADU cost turns into the share of owners who can pay for one
